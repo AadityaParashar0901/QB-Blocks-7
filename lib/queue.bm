@@ -1,0 +1,56 @@
+Sub Queue_New (Queue As Queue, ES As _Unsigned _Byte) Static
+  Queue.QueueData = String$(ES * 256, 0)
+  Queue.ElementSize = ES
+  Queue.Front = 0
+  Queue.Size = 0
+End Sub
+Sub Queue_Clear (Queue As Queue) Static
+  Queue.QueueData = String$(Queue.ElementSize * 256, 0)
+  Queue.Front = 0
+  Queue.Size = 0
+End Sub
+
+Sub Queue_Push (Queue As Queue, D$) Static
+  If Len(Queue.QueueData) < (Queue.Front + Queue.Size + 1) * Queue.ElementSize Then Queue_Rebuild Queue
+  Mid$(Queue.QueueData, 1 + (Queue.Front + Queue.Size) * Queue.ElementSize, Queue.ElementSize) = D$
+  Queue.Size = Queue.Size + 1
+End Sub
+
+Function Queue_Get` (Queue As Queue, Position As Long, D$) Static
+  If Queue.Size = 0 _OrElse Queue.Size <= Position Then
+    Queue_Get` = 0
+    Exit Function
+  End If
+
+  Queue_Get` = -1
+  D$ = Mid$(Queue.QueueData, 1 + (Queue.Front + Position) * Queue.ElementSize, Queue.ElementSize)
+End Function
+
+Function Queue_Pop` (Queue As Queue, D$) Static
+  If Queue.Size = 0 Then
+    Queue_Pop = 0
+    Exit Function
+  End If
+
+  Queue_Pop = -1
+  D$ = Mid$(Queue.QueueData, 1 + Queue.Front * Queue.ElementSize, Queue.ElementSize)
+  Queue.Front = Queue.Front + 1
+  Queue.Size = Queue.Size - 1
+  If Queue.Size = 0 Then
+    Queue.QueueData = String$(256 * Queue.ElementSize, 0)
+    Queue.Front = 0
+  ElseIf Queue.Front > 64 Then
+    Queue_Rebuild Queue
+  End If
+End Function
+
+Sub Queue_Delete (Queue As Queue, Position As Long) Static
+  If Queue.Size = 0 _OrElse Queue.Size <= Position Then Exit Function
+  Queue.QueueData = Left$(Queue.QueueData, (Queue.Front + Position) * Queue.ElementSize) + Mid$(Queue.QueueData, (Queue.Front + Position + 1) * Queue.ElementSize + 1)
+  Queue.Size = Queue.Size - 1
+End Sub
+
+Sub Queue_Rebuild (Queue As Queue) Static
+  Queue.QueueData = Mid$(Queue.QueueData, Queue.Front * Queue.ElementSize + 1, Queue.Size * Queue.ElementSize) + String$(256 * Queue.ElementSize, 0)
+  Queue.Front = 0
+End Sub

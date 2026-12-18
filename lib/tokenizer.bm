@@ -1,0 +1,54 @@
+Function Tokenizer$ (InputString As String) Static
+  Static L$: L$ = ListStringNew
+  Static LastElement$: LastElement$ = ""
+  Static As String CurrentGroup, NewGroup
+  Static As _Unsigned _Byte Mode_String, Mode_Comment
+  Static As _Unsigned _Byte PushCurrentGroup, AddByteBefore
+  Const Group_Comment = "#", Group_Alphabet = "A", Group_String = "'", Group_Number = "0", Group_Period = ".", Group_Punctuation = ";", Group_Operator = "+", Group_Nest = "{", Group_Unknown = "?"
+  Static As _Unsigned Long I
+  For I = 1 To Len(InputString)
+    PushCurrentGroup = _FALSE: AddByteBefore = _FALSE
+    B = Asc(InputString, I)
+    If Mode_String Then
+      AddByteBefore = _TRUE
+      NewGroup = Group_String
+      If B = Mode_String Then
+        Mode_String = 0
+        PushCurrentGroup = _TRUE
+      End If
+    ElseIf Mode_Comment Then
+      If B = 35 Then Mode_Comment = 0
+      _Continue
+    Else
+      Select Case B
+        Case Asc(Group_Comment): Mode_Comment = 1
+        Case 65 To 90, 95, 97 To 122: NewGroup = Group_Alphabet
+        Case 39, 34, 96: NewGroup = Group_String: Mode_String = B
+        Case 48 To 57: NewGroup = Group_Number
+        Case 46: NewGroup = CurrentGroup
+        Case 44, 59, 58: NewGroup = Group_Punctuation
+        Case 43, 45, 42, 47: NewGroup = Group_Operator
+        Case 40, 91, 123: NewGroup = Group_Nest
+        Case 9, 32, 13, 10: NewGroup = ""
+        Case Else: NewGroup = Group_Unknown
+      End Select
+    End If
+    Select Case NewGroup
+      Case Group_Alphabet, Group_String, Group_Number, Group_Period, Group_Unknown
+        PushCurrentGroup = _FALSE
+      Case Group_Operator, Group_Nest
+        PushCurrentGroup = _TRUE
+      Case ""
+        PushCurrentGroup = _TRUE
+    End Select
+
+    If Len(NewGroup) And AddByteBefore Then LastElement$ = LastElement$ + Chr$(B)
+    If (CurrentGroup <> NewGroup _OrElse PushCurrentGroup) _AndAlso Len(LastElement$) Then
+      ListStringAdd L$, LastElement$
+      LastElement$ = ""
+    End If
+    If Len(NewGroup) And AddByteBefore = 0 Then LastElement$ = LastElement$ + Chr$(B)
+    CurrentGroup = NewGroup
+  Next I
+  Tokenizer$ = L$
+End Function

@@ -1,0 +1,16 @@
+Function MainScreen& (W As _Unsigned Integer, H As _Unsigned Integer) Static
+  Static As Long ScreenHandle, NewScreen
+
+  If W > 0 _AndAlso H > 0 Then
+    NewScreen = _NewImage(W, H, 32)
+    Screen NewScreen
+    If ScreenHandle < -1 Then _FreeImage ScreenHandle
+
+    ScreenHandle = NewScreen
+    Color -1, _RGB32(0, 127)
+  End If
+
+  MainScreen = ScreenHandle
+  _FPS Game.Fps
+  Game.State = GameState_Play
+End Sub

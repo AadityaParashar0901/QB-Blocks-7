@@ -1,0 +1,98 @@
+Sub _GL () Static
+  Static As Long KeyHit
+
+  If Game.Tick = 0 Then Exit Sub
+  CalculateFps GraphicsFps
+  Cls , 0
+
+  KeyHit = _KeyHit
+  Select Case Game.State
+    Case GameState_Play:
+      _MouseHide _Disable
+      GLMouse ' mousebuttons
+      GLKeyboard KeyHit ' keyboard
+      GLDraw Debug_Chunks, Debug_Quads
+      PlayerMove 0, 0
+      GLPrint Debug_Chunks, Debug_Quads
+
+    Case GameState_Pause:
+      _MouseShow
+  End Select
+  _Display
+End Sub
+Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
+  Static As Long TextureAtlas
+  _glViewport 0, 0, _Width - 1, _Height - 1
+  _glEnable _GL_BLEND
+  _glEnable _GL_LINE_SMOOTH
+  _glEnable _GL_POLYGON_SMOOTH
+  _glEnable _GL_POINT_SMOOTH
+  _glDisable _GL_MULTISAMPLE
+  _glEnable _GL_DEPTH_TEST
+  _glClearColor 0, 127, 255, 1
+  _glClear _GL_COLOR_BUFFER_BIT Or _GL_DEPTH_BUFFER_BIT
+  _glRotatef ThisPlayer.Angle.Y, 1, 0, 0
+  _glRotatef ThisPlayer.Angle.X, 0, 1, 0
+  _glTranslatef -ThisPlayer.Position.X, -ThisPlayer.Position.Y, -ThisPlayer.Position.Z
+  _glMatrixMode _GL_PROJECTION
+  _glLoadIdentity
+  _gluPerspective Game.Fov, _Width / _Height, 0.1, 1024
+  _glMatrixMode _GL_MODELVIEW
+
+  _glEnable _GL_CULL_FACE
+  _glCullFace _GL_BACK
+
+  _glEnable _GL_TEXTURE_2D
+  If TextureAtlas = 0 Then TextureAtlas = Assets_TextureAtlas
+  _glBindTexture _GL_TEXTURE_2D, TextureAtlas
+  _glEnableClientState _GL_VERTEX_ARRAY
+  _glEnableClientState _GL_TEXTURE_COORD_ARRAY
+  _glEnableClientState _GL_COLOR_ARRAY
+  ChunksCount = 0: QuadsCount = 0
+  For X = _Max(ThisPlayerData.Chunk.X - Game.RenderDistance, LBound(Renders, 1)) To _Min(ThisPlayerData.Chunk.X + Game.RenderDistance, UBound(Renders, 1))
+    For Z = _Max(ThisPlayerData.Chunk.Z - Game.RenderDistance, LBound(Renders, 2)) To _Min(ThisPlayerData.Chunk.Z + Game.RenderDistance, UBound(Renders, 2))
+      If Renders(X, Z).Ready = 0 Then _Continue
+      _glVertexPointer 3, _GL_SHORT, 0, _Offset(Renders(X, Z).VertexArray(0))
+      _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Renders(X, Z).TextureArray(0))
+      _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Renders(X, Z).ColorArray(0))
+      _glDrawArrays _GL_QUADS, 0, Renders(X, Z).Vertices
+      ChunksCount = ChunksCount + Sgn(Renders(X, Z).Vertices)
+      QuadsCount = QuadsCount + _ShR(Renders(X, Z).Vertices, 2)
+  Next Z, X
+  _glDisableClientState _GL_VERTEX_ARRAY
+  _glDisableClientState _GL_TEXTURE_COORD_ARRAY
+  _glDisableClientState _GL_COLOR_ARRAY
+  _glDisable _GL_TEXTURE_2D
+  _glDisable _GL_CULL_FACE
+  _glDisable _GL_DEPTH_TEST
+  _glDisable _GL_BLEND
+  _glFlush
+End Sub
+Sub GLPrint (Debug_Chunks As _Unsigned Long, Debug_Quads As _Unsigned Long) Static
+  _PrintString (0, 0), "FPS (G / L): " + _ToStr$(CLng(GraphicsFps.Fps)) + " / " + _ToStr$(CLng(MainFps.Fps))
+  _PrintString (0, 16), "Position: " + _ToStr$(ThisPlayer.Position.X) + "," + _ToStr$(ThisPlayer.Position.Y) + "," + _ToStr$(ThisPlayer.Position.Z) + ", Angle: " + _ToStr$(ThisPlayer.Angle.X) + ", " + _ToStr$(ThisPlayer.Angle.Y)
+  _PrintString (0, 32), "Queue: " + _ToStr$(Chunks_Queue.Size)
+  _PrintString (0, 48), "Debug: " + _ToStr$(Debug_Chunks) + " (" + _ToStr$(Debug_Quads) + ")"
+End Sub
+Sub GLMouse () Static
+  While _MouseInput
+    If _MouseButton(1) Then
+    End If
+    If _MouseButton(2) Then
+    End If
+    ThisPlayer.Angle.X = ThisPlayer.Angle.X + _MouseMovementX * Game.MouseSensitivityX
+    ThisPlayer.Angle.X = _IIf(ThisPlayer.Angle.X >= 180, ThisPlayer.Angle.X - 360, _IIf(ThisPlayer.Angle.X < -180, ThisPlayer.Angle.X + 360, ThisPlayer.Angle.X))
+    ThisPlayer.Angle.Y = _Clamp(-90, ThisPlayer.Angle.Y + _MouseMovementY * Game.MouseSensitivityY, 90)
+  Wend
+End Sub
+Sub GLKeyboard (KeyHit As Long) Static
+  If _KeyDown(68) Or _KeyDown(100) Then PlayerMove ThisPlayer.Angle.X, 0
+  If _KeyDown(65) Or _KeyDown(97) Then PlayerMove ThisPlayer.Angle.X - 180, 0
+  If _KeyDown(100304) Then PlayerMove 0, -90
+  If _KeyDown(32) Then PlayerMove 0, 90
+  If _KeyDown(87) Or _KeyDown(119) Then PlayerMove ThisPlayer.Angle.X - 90, 0
+  If _KeyDown(83) Or _KeyDown(115) Then PlayerMove ThisPlayer.Angle.X + 90, 0
+  Select Case KeyHit
+    Case Else
+  End Select
+End Function

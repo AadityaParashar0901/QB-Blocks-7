@@ -1,0 +1,109 @@
+Sub Network () Static
+  Network_ScanClient
+
+  For I = 1 To UBound(Network_Clients)
+    If Network_Clients(I).Connected = 0 Then _Continue
+    Network_ListenClient I
+  Next I
+
+  For I = 1 To UBound(Network_Clients)
+    If Network_Clients(I).Connected = 0 Then _Continue
+    Network_ParseRequest I
+  Next I
+
+  For I = 1 To UBound(Network_Clients)
+    If Network_Clients(I).Connected = 0 Then _Continue
+    Network_Serve I
+  Next I
+End Sub
+
+Function Network_StartHost& () Static
+  Static Host&
+  If Host& = 0 Then
+    Print "Starting Host..."
+    Host& = _OpenHost("TCP/IP:3445")
+    Print "Host Started on "; _ConnectionAddress(Host&)
+  End If
+  Network_StartHost = Host&
+End Function
+
+Sub Network_ScanClient () Static
+  Static As Long Id, I
+  Static As Single lastTime
+  If Abs(Timer - lastTime) < Network_NewConnection_WaitTime Then Exit Sub
+  lastTime = Timer
+
+  Id = _OpenConnection(Network_StartHost)
+  If Id = 0 Then Exit Sub
+
+  I = UBound(Network_Clients) + 1
+  Redim _Preserve Network_Clients(1 To I) As Network_Client
+  Network_Clients(I).Connected = -1
+  Network_Clients(I).Id = Id
+  LogPrint "Client (" + _ConnectionAddress(Id) + ") Connected"
+End Sub
+
+Sub Network_ListenClient (ClientId As Long) Static
+  Static As String Buffer: Buffer = ""
+  Static As Long Client: Client = Network_Clients(ClientId).Id
+  If Network_Clients(ClientId).Connected = 0 Then Exit Sub
+
+  Get #Client, , Buffer
+  Network_Clients(ClientId).Connected = _Connected(Client)
+  If Network_Clients(ClientId).Connected = 0 Then LogPrint "Client (" + _ConnectionAddress(Client) + ") Disconnected"
+  If Len(Buffer) = 0 Then Exit Sub
+
+  Network_Clients(ClientId).InputBuffer = Network_Clients(ClientId).InputBuffer + Buffer
+End Sub
+
+'$Include:'../common/network_codes.bi'
+
+Sub Network_ParseRequest (ClientId As Long) Static
+  Static As _Unsigned _Byte Code
+  Static As _Unsigned Long LenPayload
+  Static As String Payload: Payload = ""
+  If Network_Clients(ClientId).Connected = 0 Then Exit Sub
+  If Len(Network_Clients(ClientId).InputBuffer) = 0 Then Exit Sub
+
+  ' Packet Format:
+  ' 1. Packet Code            1 Byte
+  ' 2. Packet Payload Length  4 Bytes
+  ' 3. Optional Payload       Variable
+
+  If Len(Network_Clients(ClientId).InputBuffer) < 5 Then Exit Sub
+  Code = Asc(Network_Clients(ClientId).InputBuffer, 1)
+  LenPayload = FastCVL(Network_Clients(ClientId).InputBuffer, 2)
+  If Len(Network_Clients(ClientId).InputBuffer) < 5 + LenPayload Then Exit Sub
+
+  Payload = Mid$(Network_Clients(ClientId).InputBuffer, 6, LenPayload)
+  Select Case Code
+    Case Network_Client_Code_ChunkRequest:
+      For I = 1 To LenPayload Step 8
+        Queue_Push Players(Network_Clients(ClientId).PlayerId).ChunksRequested, Mid$(Payload, I, 8)
+      Next I
+
+    Case Network_Client_Code_PlayerRegister:
+      Player_Register Payload, ClientId, 8
+
+    Case Else:
+      LogError "Unknown Packet: " + _ToStr$(Asc(Network_Clients(ClientId).InputBuffer, 1))
+
+  End Select
+  Network_Clients(ClientId).InputBuffer = Mid$(Network_Clients(ClientId).InputBuffer, LenPayload + 6)
+End Sub
+
+Sub Network_AddOutputBuffer (ClientId As Long, Code As _Unsigned _Byte, Payload As String) Static
+  Network_Clients(ClientId).OutputBuffer = Network_Clients(ClientId).OutputBuffer + Chr$(Code) + MKL$(Len(Payload)) + Payload
+End Sub
+
+Sub Network_Serve (ClientId As Long) Static
+  Static As Long Client
+  Static As String OutputBuffer
+  If Len(Network_Clients(ClientId).OutputBuffer) = 0 Then Exit Sub
+
+  Client = Network_Clients(ClientId).Id
+  OutputBuffer = Network_Clients(ClientId).OutputBuffer
+  Network_Clients(ClientId).OutputBuffer = ""
+  Put #Client, , OutputBuffer
+  OutputBuffer = ""
+End Sub

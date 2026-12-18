@@ -1,0 +1,80 @@
+Sub Assets_Load (File$) Static
+  Static As _Unsigned Long I
+  Static L$: L$ = Tokenizer$(_ReadFile$(File$))
+  For I = 1 To ListStringLength(L$)
+    Word$ = ListStringGet(L$, I)
+    Select Case Word$
+      Case "texture_size": VARIABLE_TEXTURE_SIZE = Val(ListStringGet(L$, I + 2)): I = I + 3
+
+      Case "textures": I = I + 2: Do: Word$ = ListStringGet(L$, I)
+          If Word$ = "}" Then Exit Do
+
+          NewTexture = UBound(Assets_Textures) + 1
+          ReDim _Preserve As Texture Assets_Textures(1 To NewTexture)
+          FileName$ = Mid$(Word$, 2, Len(Word$) - 2)
+          Assets_Textures(NewTexture).Name = FileName$
+          Assets_Textures(NewTexture).Handle = Assets_Load_Image&(FileName$, VARIABLE_TEXTURE_SIZE)
+
+        I = I + 1: Loop
+
+      Case "models": While ListStringGet(L$, I) <> "}": I = I + 1: Wend
+
+      Case "blocks": I = I + 2: Do
+          Word$ = ListStringGet(L$, I)
+          Select Case Word$
+            Case "}": Exit Do
+            Case "name": NewBlock = UBound(Assets_Blocks) + 1
+              I = I + 2
+              ReDim _Preserve As Block Assets_Blocks(1 To NewBlock)
+              Assets_Blocks(NewBlock).Name = ListStringGet(L$, I)
+              Assets_Blocks(NewBlock).ModelId = 0
+            Case "textures": I = I + 2
+              If ListStringGet(L$, I) = "[" Then
+                For F = 0 To 5
+                  I = I + 1
+                  Assets_Blocks(NewBlock).Faces(F) = Val(ListStringGet(L$, I))
+                Next F
+              Else
+                For F = 0 To 5
+                  Assets_Blocks(NewBlock).Faces(F) = Val(ListStringGet(L$, I))
+                Next F
+              End If
+            Case "flora": Assets_Blocks(NewBlock).Flora = 1
+            Case "transparent": Assets_Blocks(NewBlock).Transparent = 1
+            Case "omit": Assets_Blocks(NewBlock).Omit = 1
+            Case "model": I = I + 2
+              For ModelId = 1 To UBound(Assets_Models)
+                If Assets_Models(ModelId).Name <> ListStringGet(L$, I) Then _Continue
+                Exit For
+              Next ModelId
+              Assets_Blocks(NewBlock).ModelId = ModelId
+            Case ",", ";"
+          End Select
+          I = I + 1
+        Loop
+
+    End Select
+  Next I
+  For I = 1 To UBound(Assets_Blocks)
+    LogPrint "Block " + _ToStr$(I)
+    LogPrint "    Name: " + Assets_Blocks(I).Name
+    T$ = "["
+    For J = 0 To 5: T$ = T$ + _ToStr$(Assets_Blocks(I).Faces(J)) + _IIf(J < 5, ",", "]"): Next J
+    LogPrint "    Textures: " + T$
+    T$ = _IIf(Assets_Blocks(I).Flora, "Flora ", "") + _IIf(Assets_Blocks(I).Transparent, "Transparent ", "") + _IIf(Assets_Blocks(I).Omit, "Omit ", "")
+    If Len(T$) Then LogPrint "Flags: " + T$
+  Next I
+End Sub
+Function Assets_Load_Image& (FileName$, TextureSize As _Unsigned Integer) Static
+  Static As String Folders: Folders = ListStringFromString("blocks,flowers")
+  Static As String FileExtensions: FileExtensions = ListStringFromString(".png")
+  Static As _Unsigned Long I
+  For I = 1 To ListStringLength(Folders)
+    For J = 1 To ListStringLength(FileExtensions)
+      F$ = "assets/" + ListStringGet(Folders, I) + "/" + FileName$ + ListStringGet(FileExtensions, J)
+      If _FileExists(F$) = 0 Then _Continue
+      Assets_Load_Image& = _LoadImage(F$, 32)
+      Exit Function
+  Next J, I
+  Assets_Load_Image& = 0
+End Sub

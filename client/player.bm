@@ -1,0 +1,17 @@
+Sub PlayerMove (AngleX!, AngleY!) Static
+  Static As Single Speed
+  Static As Vec3Float Velocity
+  Speed = _IIf(_KeyDown(100306), 10, 1) / GraphicsFps.Fps
+  Velocity.X = Velocity.X * 0.9: Velocity.Y = Velocity.Y * 0.9: Velocity.Z = Velocity.Z * 0.9
+  If AngleX! Then
+    Velocity.X = Cos(_D2R(AngleX!))
+    Velocity.Z = Sin(_D2R(AngleX!))
+  End If
+  If AngleY! Then Velocity.Y = Sin(_D2R(AngleY!))
+  ThisPlayer.Position.X = ThisPlayer.Position.X + Velocity.X * Speed
+  ThisPlayer.Position.Y = ThisPlayer.Position.Y + Velocity.Y * Speed
+  ThisPlayer.Position.Z = ThisPlayer.Position.Z + Velocity.Z * Speed
+  Velocity.X = _IIf(Abs(Velocity.X) < 0.05, 0, Velocity.X): Velocity.Y = _IIf(Abs(Velocity.Y) < 0.05, 0, Velocity.Y): Velocity.Z = _IIf(Abs(Velocity.Z) < 0.05, 0, Velocity.Z)
+  ThisPlayerData.Chunk.X = Int(ThisPlayer.Position.X / 16)
+  ThisPlayerData.Chunk.Z = Int(ThisPlayer.Position.Z / 16)
+End Sub

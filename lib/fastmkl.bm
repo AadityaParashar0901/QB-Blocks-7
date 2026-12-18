@@ -1,0 +1,6 @@
+Sub FastMKL (S$, P&, V&) Static
+  Asc(S$, P&) = _Blue32(V&)
+  Asc(S$, P& + 1) = _Green32(V&)
+  Asc(S$, P& + 2) = _Red32(V&)
+  Asc(S$, P& + 3) = _Alpha32(V&)
+End Sub

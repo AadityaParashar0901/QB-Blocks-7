@@ -1,0 +1,74 @@
+Function Area_GetLeastUsed~%% () Static
+  Static As _Unsigned Long I, M
+  M = LBound(Areas)
+  For I = LBound(Areas) + 1 To UBound(Areas)
+    M = _IIf(Areas(M).LastUsedTick > Areas(I).LastUsedTick, I, M)
+  Next I
+  Area_GetLeastUsed~%% = M
+End Function
+Sub Area_Generate (I As _Unsigned Long, AX As Long, AZ As Long) Static
+  Static As Long PX, PZ, X, Y, Z
+  Static As Single H, ST
+  Static As Integer iH
+  Areas(I).X = AX: Areas(I).Z = AZ
+  PX = AX * 256: PZ = AZ * 256
+  PerlinFractal2DCache Areas(I).HeightMap(), PX, PZ, 0, 64
+  ST = Timer(0.001)
+  For X = 0 To 255: For Z = 0 To 255
+    H = _Clamp(0, 128 * (1 + Areas(I).HeightMap(X, Z)), 255)
+    iH = Int(H)
+    For Y = 0 To 255
+      Areas(I).Blocks(X, Y, Z) = _IIf(Y < H, _IIf(Y = iH, 1, _IIf(Y > H - 2, 2, 3)), 0)
+    Next Y
+  Next Z, X
+  LogPrint "Generating Area: " + _ToStr$(AX) + ", " + _ToStr$(AZ) + " in " + _ToStr$(Timer(0.001) - ST) + " seconds"
+  Area_Save I, AX, AZ
+End Sub
+Sub Area_GetChunk (CX As Long, CZ As Long, C As Chunk) Static
+  Static As Long X, Y, Z, aX, aZ, tX, tZ: aX = Int(CX / 16): aZ = Int(CZ / 16)
+  Static As _Unsigned _Byte foundArea, Block: foundArea = 0
+  For I = LBound(Areas) To UBound(Areas)
+    If Areas(I).X <> aX _OrElse Areas(I).Z <> aZ Then _Continue
+    If Areas(I).LastUsedTick = 0 Then _Continue
+    foundArea = -1
+    Exit For
+  Next I
+  If foundArea = 0 Then
+    I = Area_GetLeastUsed
+    Area_Load I, aX, aZ
+  End If
+  Areas(I).LastUsedTick = Game.Tick
+  tX = CX * 16 - aX * 256: tZ = CZ * 16 - aZ * 256
+  C.X = CX: C.Z = CZ
+  For X = 0 To 15: For Y = 0 To 255: For Z = 0 To 15
+        Block = Areas(I).Blocks(tX + X, Y, tZ + Z)
+        C.Blocks(X, Y, Z) = Block
+        C.Visibility(Y) = C.Visibility(Y) Or _ShL(1, Abs(Block = 0))
+  Next Z, Y, X
+  C.Generated = -1
+  C.Queued = 0
+End Sub
+Sub Area_Load (I As Long, X As Long, Z As Long) Static
+  Static As String FileName
+  Static As Long T
+  FileName = "saves/region_" + _ToStr$(X) + "_" + _ToStr$(Z)
+  If _FileExists(FileName) Then
+    T& = FreeFile
+    Open FileName For Binary As #T&
+    Get #T&, , Areas(I)
+    Close #T&
+  Else
+    Area_Generate I, X, Z
+  End If
+End Sub
+Sub Area_Save (I As Long, X As Long, Z As Long) Static
+  Static As String FileName
+  Static As Long T
+  If _DirExists("saves") = 0 Then MkDir "saves"
+  FileName = "saves/region_" + _ToStr$(X) + "_" + _ToStr$(Z)
+  T& = FreeFile
+  Open FileName For Binary As #T&
+  Put #T&, , Areas(I)
+  Close #T&
+End Sub
+'$Include:'perlin/perlin.bas'

@@ -1,0 +1,21 @@
+Sub GL_GenerateTexture (Handle As Long, Image As Long) Static
+  Static M As _Mem
+  Static As Long tmpImage
+  Static As _Unsigned Integer W, H
+  _glGenTextures 1, _Offset(Handle)
+  _glBindTexture _GL_TEXTURE_2D, Handle
+  W = _Width(Image): H = _Height(Image)
+  For I = 0 To 0
+    tmpImage = _NewImage(W, H, 32)
+    _PutImage (0, 0)-(W - 1, H - 1), Image, tmpImage, (0, 0)-(_Width(Image) - 1, _Height(Image) - 1)
+    M = _MemImage(tmpImage)
+    _glTexImage2D _GL_TEXTURE_2D, I, _GL_RGBA, _Width(tmpImage), _Height(tmpImage), 0, _GL_BGRA_EXT, _GL_UNSIGNED_BYTE, M.OFFSET
+    _MemFree M
+    _FreeImage tmpImage
+    W = _ShR(W, 1)
+    H = _ShR(H, 1)
+    If W = 0 Or H = 0 Then Exit For
+  Next I
+  _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST
+  _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MAG_FILTER, _GL_NEAREST
+End Sub

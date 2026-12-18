@@ -1,0 +1,3 @@
+Function FastCVL&(S$, P&) Static
+  FastCVL& = _RGBA32(Asc(S$, P& + 2), Asc(S$, P& + 1), Asc(S$, P&), Asc(S$, P& + 3))
+End Function

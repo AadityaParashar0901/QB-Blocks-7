@@ -1,0 +1,7 @@
+Function Round$ (T As Single) Static
+  Static As _Unsigned Long F
+  Static R$
+  R$ = _ToStr$(T)
+  F = Instr(R$, ".")
+  Round$ = _IIf(F, Left$(R$ + "00", F + 2), R$ + ".00")
+End Function

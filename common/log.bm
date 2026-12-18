@@ -1,0 +1,12 @@
+Sub LogPrint (T$) Static
+  _Echo "        [" + _ToStr$(Game.Tick) + "] " + T$
+End Sub
+Sub LogWarn (T$) Static
+  _Echo " [Warn] [" + _ToStr$(Game.Tick) + "] " + T$
+End Sub
+Sub LogDebug (T$) Static
+  _Echo "[Debug] [" + _ToStr$(Game.Tick) + "] " + T$
+End Sub
+Sub LogError (T$) Static
+  _Echo "[Error] [" + _ToStr$(Game.Tick) + "] " + T$
+End Sub

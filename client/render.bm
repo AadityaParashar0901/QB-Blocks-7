@@ -1,0 +1,63 @@
+Sub Render () Static
+  Static As Long X, Z
+  Static D$8
+  If Queue_Pop(Render_Queue, D$8) Then
+    X = FastCVL(D$8, 1): Z = FastCVL(D$8, 5)
+    If Chunk_InRenderDistance(X, Z) Then Render_Chunk Chunks(X, Z), Renders(X, Z), X, Z
+  End If
+End Sub
+Sub Render_Chunk (C As Chunk, R As RenderData, X As Long, Z As Long) Static
+  Static As _Unsigned Long VertexId, ChunkIdX, ChunkId_X, ChunkIdZ, ChunkId_Z
+  Static As _Unsigned _Byte Face, Block, Light, Visibility
+  Static As _Unsigned _Byte bX, b_X, bY, b_Y, bZ, b_Z
+  Static As _Unsigned Integer Texture
+  Static As Single TextureCoordMultiplier: TextureCoordMultiplier = 1 / (_Ceil(Sqr(UBound(Assets_Textures))))
+  R.X = X: R.Z = Z
+  R.TX = X * 16: R.TZ = Z * 16
+
+  VertexId = 0
+  For Y = 0 To 255
+    If C.Visibility(Y) <> 3 And _IIf(Y > 0, C.Visibility(Y - 1) <> 3, 1) And _IIf(Y < 255, C.Visibility(Y + 1) <> 3, 1) Then _Continue
+    For X = 0 To 15: For Z = 0 To 15
+        Block = C.Blocks(X, Y, Z)
+        If Block = 0 Then _Continue
+        If VertexId + 24 > UBound(R.VertexArray) Then Exit For
+        If X > 0 And X < 15 And Z > 0 And Z < 15 Then
+          bX = Sgn(C.Blocks(X + 1, Y, Z)): b_X = Sgn(C.Blocks(X - 1, Y, Z))
+          bZ = Sgn(C.Blocks(X, Y, Z + 1)): b_Z = Sgn(C.Blocks(X, Y, Z - 1))
+        ElseIf Chunk_Get(C.X + 1, C.Z) And Chunk_Get(C.X - 1, C.Z) And Chunk_Get(C.X, C.Z + 1) And Chunk_Get(C.X, C.Z - 1) Then
+          bX = Sgn(_IIf(X = 15, Chunks(C.X + 1, C.Z).Blocks(0, Y, Z), C.Blocks(X + 1, Y, Z)))
+          b_X = Sgn(_IIf(X = 0, Chunks(C.X - 1, C.Z).Blocks(15, Y, Z), C.Blocks(X - 1, Y, Z)))
+          bZ = Sgn(_IIf(Z = 15, Chunks(C.X, C.Z + 1).Blocks(X, Y, 0), C.Blocks(X, Y, Z + 1)))
+          b_Z = Sgn(_IIf(Z = 0, Chunks(C.X, C.Z - 1).Blocks(X, Y, 15), C.Blocks(X, Y, Z - 1)))
+        Else
+          Queue_Push Render_Queue, MKL$(C.X) + MKL$(C.Z)
+          Exit Sub
+        End If
+        bY = _IIf(Y < 255, Sgn(C.Blocks(X, Y + 1, Z)), 0): b_Y = _IIf(Y > 0, Sgn(C.Blocks(X, Y - 1, Z)), 0)
+        Visibility = _ShL(bX, 0) Or _ShL(b_X, 1) Or _ShL(bY, 2) Or _ShL(b_Y, 3) Or _ShL(bZ, 4) Or _ShL(b_Z, 5)
+        For I = 0 To 23
+          If (I And 3) = 0 Then
+            Face = _ShR(I, 2)
+            If Visibility And _ShL(1, Face) Then I = I + 3: _Continue
+            Light = _IIf(Face >= 4, 11, _IIf(Face = 3, 7, _IIf(Face = 2, 15, 9)))
+            Texture = Assets_Blocks(Block).Faces(Face)
+          End If
+          R.VertexArray(VertexId).X = R.TX + X + CubeVertex(I).X
+          R.VertexArray(VertexId).Y = Y + CubeVertex(I).Y
+          R.VertexArray(VertexId).Z = R.TZ + Z + CubeVertex(I).Z
+          R.TextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(I).X * TextureCoordMultiplier
+          R.TextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(I).Y * TextureCoordMultiplier
+          R.ColorArray(VertexId).X = _Clamp(0, _ShR(Light * 15 + Y, 1), 255)
+          R.ColorArray(VertexId).Y = _Clamp(0, _ShR(Light * 15 + Y, 1), 255)
+          R.ColorArray(VertexId).Z = _Clamp(0, _ShR(Light * 15 + Y, 1), 255)
+          VertexId = VertexId + 1
+        Next I
+    Next Z, X
+  Next Y
+
+  R.Vertices = VertexId
+  R.Ready = -1
+  C.Queued = 0
+  LogPrint "Chunk Rendered (" + _ToStr$(R.X) + ", " + _ToStr$(R.Z) + "): " + _ToStr$(R.Vertices)
+End Sub

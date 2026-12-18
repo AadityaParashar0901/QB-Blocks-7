@@ -1,0 +1,23 @@
+Function Chunk_ChunkToString$ (C As Chunk) Static
+  Static As _Mem M1, M2
+  Static S$
+  M1 = _Mem(C)
+  S$ = String$(M1.Size, 0)
+  M2 = _Mem(_Offset(S$), Len(S$))
+  _MemCopy M1, M1.Offset, M1.Size To M2, M2.Offset
+  _MemFree M1
+  _MemFree M2
+  Chunk_ChunkToString$ = S$
+End Function
+Sub Chunk_StringToChunk (S$, C As Chunk) Static
+  Static As _Mem M1, M2
+  M1 = _Mem(C)
+  M2 = _Mem(_Offset(S$), Len(S$))
+  _MemCopy M2, M2.Offset, M2.Size To M1, M1.Offset
+  _MemFree M1
+  _MemFree M2
+End Sub
+Sub Chunk_Clean (C As Chunk) Static
+  Static As Chunk EmptyChunk
+  C = EmptyChunk
+End Sub

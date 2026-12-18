@@ -1,0 +1,77 @@
+'$Include:'../common/network_codes.bi'
+Sub Network () Static
+  Static As Long Host: Host = Network_Host&("")
+
+  Network_Listen
+  Network_Send 0, ""
+End Sub
+Function Network_Host& (IPAddress$) Static
+  Static As Long Host
+  Static Packet$
+  If Host = 0 Then
+    If IPAddress$ = "" Then IPAddress$ = "localhost"
+    Host = _OpenClient("TCP/IP:3445:" + IPAddress$)
+    If Host >= 0 Then
+      LogError "Cannot Connect to Host"
+      Exit Function
+    End If
+    Network_Send Network_Client_Code_PlayerRegister, "AadityaP_" + _ToStr$(Int(Rnd * 65536))
+  End If
+
+  Network_Host& = Host
+End Function
+
+Sub Network_Listen () Static
+  Static As String InputBuffer, Buffer: Buffer = ""
+  Static As Long Host: Host = Network_Host&("")
+  Static As _Unsigned _Byte Code
+  Static As _Unsigned Long LenPayload
+  Static As String Payload: Payload = ""
+  Static As Chunk tmpChunk
+  Static D$8
+
+  Get #Host, , Buffer
+  InputBuffer = InputBuffer + Buffer
+  If Len(InputBuffer) < 5 Then Exit Sub
+  Code = Asc(InputBuffer)
+  LenPayload = FastCVL(InputBuffer, 2)
+  If Len(InputBuffer) < 5 + LenPayload Then Exit Sub
+
+  Payload = Mid$(InputBuffer, 6, LenPayload)
+  Select Case Asc(InputBuffer)
+    Case Network_Server_Code_ChunkUpdate:
+      ChunkData$ = _Inflate$(Payload)
+      Chunk_StringToChunk ChunkData$, tmpChunk
+
+      If Chunk_InRenderDistance(tmpChunk.X, tmpChunk.Z) Then
+        If Chunks(tmpChunk.X, tmpChunk.Z).Queued And Renders(tmpChunk.X, tmpChunk.Z).Ready = 0 Then
+          FastMKL D$8, 1, tmpChunk.X
+          FastMKL D$8, 5, tmpChunk.Z
+          Queue_Push Render_Queue, D$8
+          LogPrint "Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ") Data: " + _ToStr$(Len(Payload))
+        End If
+        Chunks(tmpChunk.X, tmpChunk.Z) = tmpChunk
+      Else
+        LogPrint "Ignoring Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ")"
+      End If
+
+    Case Else:
+      LogError "Unknown Packet: " + _ToStr$(Asc(InputBuffer))
+
+  End Select
+  InputBuffer = Mid$(InputBuffer, LenPayload + 6)
+End Sub
+Sub Network_Send (Code As _Unsigned _Byte, Payload As String) Static
+  Static As String OutputBuffer
+  Static As Long Host, TimeOut
+  If Code Then
+    OutputBuffer = OutputBuffer + Chr$(Code) + MKL$(Len(Payload)) + Payload
+  ElseIf TimeOut = 0 Then
+    Host = Network_Host&("")
+    Put #Host, , OutputBuffer
+    OutputBuffer = ""
+    TimeOut = 6
+  Else
+    TimeOut = TimeOut - 1
+  End If
+End Sub
