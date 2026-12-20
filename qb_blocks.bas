@@ -17,6 +17,11 @@ Dim Shared As FpsType MainFps, GraphicsFps
 T = MainScreen(640, 480)
 
 Assets_Load "assets/assets.list"
+For Tries = 1 To 3
+  If Network_Host&("") Then Exit For
+  If Tries = 3 Then System
+  _Delay 1
+Next Tries
 
 Do
   _Limit 60
@@ -27,7 +32,7 @@ Do
   Network
   Chunk
   Render
-Loop Until Inp(&H60) = 1
+Loop
 System
 
 '$Include:'client/network.bm'

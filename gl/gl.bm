@@ -12,12 +12,17 @@ Sub _GL () Static
       GLMouse ' mousebuttons
       GLKeyboard KeyHit ' keyboard
       GLDraw Debug_Chunks, Debug_Quads
-      PlayerMove 0, 0
       GLPrint Debug_Chunks, Debug_Quads
+      PlayerMove 0, 0
 
     Case GameState_Pause:
+      GLDraw Debug_Chunks, Debug_Quads
+      GLPrint Debug_Chunks, Debug_Quads
+      If KeyHit = 27 Then Game.State = GameState_Play
+      _PrintString ((_Width - _PrintWidth("Paused")) / 2, 32), "Paused"
       _MouseShow
   End Select
+  GLDebug
   _Display
 End Sub
 Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
@@ -93,6 +98,10 @@ Sub GLKeyboard (KeyHit As Long) Static
   If _KeyDown(87) Or _KeyDown(119) Then PlayerMove ThisPlayer.Angle.X - 90, 0
   If _KeyDown(83) Or _KeyDown(115) Then PlayerMove ThisPlayer.Angle.X + 90, 0
   Select Case KeyHit
+    Case 27: Game.State = GameState_Pause
     Case Else
   End Select
 End Function
+Sub GLDebug () Static
+
+End Sub

@@ -12,6 +12,7 @@ Function Assets_TextureAtlas& () Static
     Y = Y + _IIf(X = 0, VARIABLE_TEXTURE_SIZE, 0)
   Next I
   GL_GenerateTexture glAtlas, TextureAtlas
+  _SaveImage "textureatlas.png", TextureAtlas
   Assets_TextureAtlas = glAtlas
 End Function
 '$Include:'../lib/gl_generatetexture.bm'

@@ -7,23 +7,43 @@ Function Area_GetLeastUsed~%% () Static
   Area_GetLeastUsed~%% = M
 End Function
 Sub Area_Generate (I As _Unsigned Long, AX As Long, AZ As Long) Static
-  Static As Long PX, PZ, X, Y, Z
-  Static As Single H, ST
-  Static As Integer iH
-  Areas(I).X = AX: Areas(I).Z = AZ
-  PX = AX * 256: PZ = AZ * 256
-  PerlinFractal2DCache Areas(I).HeightMap(), PX, PZ, 0, 64
+  Static As Single ST
   ST = Timer(0.001)
-  For X = 0 To 255: For Z = 0 To 255
-    H = _Clamp(0, 128 * (1 + Areas(I).HeightMap(X, Z)), 255)
-    iH = Int(H)
-    For Y = 0 To 255
-      Areas(I).Blocks(X, Y, Z) = _IIf(Y < H, _IIf(Y = iH, 1, _IIf(Y > H - 2, 2, 3)), 0)
-    Next Y
-  Next Z, X
-  LogPrint "Generating Area: " + _ToStr$(AX) + ", " + _ToStr$(AZ) + " in " + _ToStr$(Timer(0.001) - ST) + " seconds"
+
+  Areas(I).X = AX: Areas(I).Z = AZ
+  Area_Generate_Blocks I
+
+  LogPrint "Generated Area: " + _ToStr$(AX) + ", " + _ToStr$(AZ) + " in " + _ToStr$(Timer(0.001) - ST) + " seconds"
   Area_Save I, AX, AZ
 End Sub
+Sub Area_Generate_Blocks (I As _Unsigned Long) Static
+  Static As Long AX, AZ, PX, PZ, X, Y, Z
+  Static As Single H
+  Static As Integer iH
+  AX = Areas(I).X: AZ = Areas(I).Z
+  PX = AX * 256: PZ = AZ * 256
+
+  PerlinFractal2DCache Areas(I).HeightMap(), PX, PZ, 0, 64
+  For X = 0 To 255: For Z = 0 To 255
+    H = 128 + _Clamp(-128, 128 * Areas(I).HeightMap(X, Z), 127)
+    For Y = 0 To 255
+      Areas(I).Blocks(X, Y, Z) = _IIf(Y < H, Assets_Blocks_Get("grass"), 0)
+    Next Y
+  Next Z, X
+  Areas(I).State = AREA_STATE_BLOCKS
+End Sub
+Sub Area_Generate_Features (I As _Unsigned Long) Static
+  Static As Long AX, AZ, PX, PZ, X, Y, Z
+  AX = Areas(I).X: AZ = Areas(I).Z
+  PX = AX * 256: PZ = PZ * 256
+
+  PerlinFractal2DCache Areas(I).FeatureMap(), PX, PZ, 0, 64
+  For X = 0 To 255: For Z = 0 To 255
+  Next Z, X
+End Sub
+Sub Area_Feature_Tree (I As _Unsigned Long, X As Integer, Y As Integer, Z As Integer) Static
+End Sub
+
 Sub Area_GetChunk (CX As Long, CZ As Long, C As Chunk) Static
   Static As Long X, Y, Z, aX, aZ, tX, tZ: aX = Int(CX / 16): aZ = Int(CZ / 16)
   Static As _Unsigned _Byte foundArea, Block: foundArea = 0

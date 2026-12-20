@@ -11,7 +11,6 @@ Function Chunk_Get` (X As Long, Z As Long) Static
   ElseIf Chunks(X, Z).Queued = 0 Then
     Chunks(X, Z).Queued = -1
     Queue_Push Chunks_Queue, MKL$(X) + MKL$(Z)
-    LogPrint "  Requesting Additional Chunk (" + _ToStr$(X) + ", " + _ToStr$(Z) + ") to Queue"
   End If
 End Function
 
@@ -39,7 +38,6 @@ Sub Chunk_Refresh () Static
       Else
         Chunks(X, Z).Queued = -1
         Queue_Push Chunks_Queue, MKL$(X) + MKL$(Z)
-        LogPrint "  Adding Chunk (" + _ToStr$(X) + ", " + _ToStr$(Z) + ") to Queue"
       End If
   Next Z, X
 End Sub

@@ -48,7 +48,7 @@ Sub Network_Listen () Static
           FastMKL D$8, 1, tmpChunk.X
           FastMKL D$8, 5, tmpChunk.Z
           Queue_Push Render_Queue, D$8
-          LogPrint "Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ") Data: " + _ToStr$(Len(Payload))
+          If Len(Payload) < 128 Then LogWarn "Payload Data too less for Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ") Length: " + _ToStr$(Len(Payload))
         End If
         Chunks(tmpChunk.X, tmpChunk.Z) = tmpChunk
       Else

@@ -26,17 +26,36 @@ Sub Assets_Load (File$) Static
             Case "name": NewBlock = UBound(Assets_Blocks) + 1
               I = I + 2
               ReDim _Preserve As Block Assets_Blocks(1 To NewBlock)
-              Assets_Blocks(NewBlock).Name = ListStringGet(L$, I)
+              N$ = ListStringGet(L$, I)
+              Assets_Blocks(NewBlock).Name = Mid$(N$, 2, Len(N$) - 2)
               Assets_Blocks(NewBlock).ModelId = 0
             Case "textures": I = I + 2
               If ListStringGet(L$, I) = "[" Then
                 For F = 0 To 5
                   I = I + 1
-                  Assets_Blocks(NewBlock).Faces(F) = Val(ListStringGet(L$, I))
+                  T = 0: T$ = ListStringGet(L$, I): If T$ = "0" Then
+                    T = 0
+                  Else
+                    T$ = Mid$(T$, 2, Len(T$) - 2)
+                    For T = 1 To UBound(Assets_Textures)
+                      If Assets_Textures(T).Name = T$ Then Exit For
+                    Next T
+                    If T > UBound(Assets_Textures) Then LogError "Couldn't find texture with name: " + T$: T = 0
+                  End If
+                  Assets_Blocks(NewBlock).Faces(F) = T
                 Next F
               Else
+                T = 0: T$ = ListStringGet(L$, I): If T$ = "0" Then
+                  T = 0
+                Else
+                  T$ = Mid$(T$, 2, Len(T$) - 2)
+                  For T = 1 To UBound(Assets_Textures)
+                    If Assets_Textures(T).Name = T$ Then Exit For
+                  Next T
+                  If T > UBound(Assets_Textures) Then LogError "Couldn't find texture with name: " + T$: T = 0
+                End If
                 For F = 0 To 5
-                  Assets_Blocks(NewBlock).Faces(F) = Val(ListStringGet(L$, I))
+                  Assets_Blocks(NewBlock).Faces(F) = T
                 Next F
               End If
             Case "flora": Assets_Blocks(NewBlock).Flora = 1
@@ -56,14 +75,12 @@ Sub Assets_Load (File$) Static
     End Select
   Next I
   For I = 1 To UBound(Assets_Blocks)
-    LogPrint "Block " + _ToStr$(I)
-    LogPrint "    Name: " + Assets_Blocks(I).Name
     T$ = "["
-    For J = 0 To 5: T$ = T$ + _ToStr$(Assets_Blocks(I).Faces(J)) + _IIf(J < 5, ",", "]"): Next J
-    LogPrint "    Textures: " + T$
-    T$ = _IIf(Assets_Blocks(I).Flora, "Flora ", "") + _IIf(Assets_Blocks(I).Transparent, "Transparent ", "") + _IIf(Assets_Blocks(I).Omit, "Omit ", "")
-    If Len(T$) Then LogPrint "Flags: " + T$
+    For J = 0 To 5: T$ = T$ + _IIf(Assets_Blocks(I).Faces(J), Assets_Textures(Assets_Blocks(I).Faces(J)).Name, "_") + _IIf(J < 5, ",", "]"): Next J
+    F$ = _IIf(Assets_Blocks(I).Flora, "Flora ", "") + _IIf(Assets_Blocks(I).Transparent, "Transparent ", "") + _IIf(Assets_Blocks(I).Omit, "Omit ", "")
+    LogPrint "Block " + _ToStr$(I) + ":    Name: " + Assets_Blocks(I).Name + ", Textures: " + T$ + _IIf(Len(F$), ", Flags: [" + _Trim$(F$) + "]", "")
   Next I
+  Assets_Blocks_BuildHashTable
 End Sub
 Function Assets_Load_Image& (FileName$, TextureSize As _Unsigned Integer) Static
   Static As String Folders: Folders = ListStringFromString("blocks,flowers")
@@ -78,3 +95,37 @@ Function Assets_Load_Image& (FileName$, TextureSize As _Unsigned Integer) Static
   Next J, I
   Assets_Load_Image& = 0
 End Sub
+Sub Assets_Blocks_BuildHashTable () Static
+  Static As _Unsigned Long I
+  Static As _Unsigned _Byte H
+  For I = 1 To UBound(Assets_Blocks)
+    H = Assets_Blocks_HashTable_HashFunction(Assets_Blocks(I).Name)
+    S = Assets_Blocks_HashTable(H).Size
+    Assets_Blocks_HashTable(H).Names(S) = Assets_Blocks(I).Name
+    Assets_Blocks_HashTable(H).Values(S) = I
+    Assets_Blocks_HashTable(H).Size = S + 1
+  Next I
+  For I = 1 To UBound(Assets_Blocks)
+    If I = Assets_Blocks_Get(Assets_Blocks(I).Name) Then _Continue
+    LogError "Block_Get failed for " + Assets_Blocks(I).Name
+  Next I
+End Sub
+Function Assets_Blocks_HashTable_HashFunction~%% (N$) Static
+  Static As _Unsigned Integer I, H: H = 0
+  For I = 1 To Len(N$)
+    H = H * 10 + Asc(N$, I)
+  Next I
+  Assets_Blocks_HashTable_HashFunction~%% = H Xor _ShR(H, 8)
+End Function
+Function Assets_Blocks_Get~% (N$) Static
+  Static As Integer I
+  Static As _Unsigned _Byte H
+  H = Assets_Blocks_HashTable_HashFunction(N$)
+  For I = 0 To Assets_Blocks_HashTable(H).Size - 1
+    If _StrCmp(Assets_Blocks_HashTable(H).Names(I), N$) Then _Continue
+    Assets_Blocks_Get = Assets_Blocks_HashTable(H).Values(I)
+    Exit Function
+  Next I
+  LogError "Couldn't find block: " + N$
+  Assets_Blocks_Get = 0
+End Function

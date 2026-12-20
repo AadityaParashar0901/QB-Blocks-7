@@ -1,6 +1,7 @@
 $Console:Only
 '$Dynamic
 DefLng A-Z
+$ErrorLocation:On
 
 '$Include:'bi/vector.bi'
 '$Include:'lib/queue.bi'

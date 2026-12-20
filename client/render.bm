@@ -42,6 +42,7 @@ Sub Render_Chunk (C As Chunk, R As RenderData, X As Long, Z As Long) Static
             If Visibility And _ShL(1, Face) Then I = I + 3: _Continue
             Light = _IIf(Face >= 4, 11, _IIf(Face = 3, 7, _IIf(Face = 2, 15, 9)))
             Texture = Assets_Blocks(Block).Faces(Face)
+            If Texture = 0 Then I = I + 3: _Continue
           End If
           R.VertexArray(VertexId).X = R.TX + X + CubeVertex(I).X
           R.VertexArray(VertexId).Y = Y + CubeVertex(I).Y
@@ -59,5 +60,5 @@ Sub Render_Chunk (C As Chunk, R As RenderData, X As Long, Z As Long) Static
   R.Vertices = VertexId
   R.Ready = -1
   C.Queued = 0
-  LogPrint "Chunk Rendered (" + _ToStr$(R.X) + ", " + _ToStr$(R.Z) + "): " + _ToStr$(R.Vertices)
+  If R.Vertices = 0 Then LogWarn "Render Data too less for Chunk(" + _ToStr$(R.X) + ", " + _ToStr$(R.Z) + "): " + _ToStr$(R.Vertices)
 End Sub
