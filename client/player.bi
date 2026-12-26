@@ -10,5 +10,6 @@ Type PlayerData
 End Type
 
 Dim Shared As Player ThisPlayer
-ThisPlayer.Position.Y = 140
+ThisPlayer.Position.Y = 320
+ThisPlayer.Angle.Y = 90
 Dim Shared As PlayerData ThisPlayerData

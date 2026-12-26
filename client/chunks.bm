@@ -30,7 +30,7 @@ Sub Chunk_Refresh () Static
   ChunksEnd.X = ThisPlayerData.Chunk.X + Game.RenderDistance
   ChunksEnd.Z = ThisPlayerData.Chunk.Z + Game.RenderDistance
 
-  LogPrint "Refreshing Chunk Queue"
+  LogDebug "Refreshing Chunk Queue"
   For X = ChunksStart.X To ChunksEnd.X
     For Z = ChunksStart.Z To ChunksEnd.Z
       If Chunks(X, Z).Generated Then
@@ -50,7 +50,6 @@ Sub Chunk_Request () Static
     X = FastCVL(D$, 1): Z = FastCVL(D$, 5)
     If Chunk_InRenderDistance(X, Z) = 0 Then _Continue
     Packet$ = Packet$ + D$
-    If Len(Packet$) > 2000 Then Exit While
   Wend
   If Len(Packet$) Then Network_Send Network_Client_Code_ChunkRequest, Packet$
 End Sub

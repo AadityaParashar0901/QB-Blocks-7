@@ -1,12 +1,16 @@
 Sub LogPrint (T$) Static
+  If LogLevel > 1 Then Exit Sub
   _Echo "        [" + _ToStr$(Game.Tick) + "] " + T$
 End Sub
 Sub LogWarn (T$) Static
+  If LogLevel > 2 Then Exit Sub
   _Echo " [Warn] [" + _ToStr$(Game.Tick) + "] " + T$
 End Sub
 Sub LogDebug (T$) Static
+  If LogLevel > 0 Then Exit Sub
   _Echo "[Debug] [" + _ToStr$(Game.Tick) + "] " + T$
 End Sub
 Sub LogError (T$) Static
+  If LogLevel > 3 Then Exit Sub
   _Echo "[Error] [" + _ToStr$(Game.Tick) + "] " + T$
 End Sub

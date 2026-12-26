@@ -1,10 +1,6 @@
 Sub PerlinFractal2DCache (OutputBuffer() As Single, dX As Integer, dY As Integer, O As _Unsigned _Byte, S As Single) Static
     Static As Single a, t, __dO, nX, nY, dS: Static As _Unsigned _Byte resetCache
-    Static As _MEM M: Static As Integer x0, x1, y0, y1, d, c, i
-
-    M = _Mem(OutputBuffer())
-    _MemFill M, M.OFFSET, M.SIZE, 0 As Single
-    _MemFree M
+    Static As Integer x0, x1, y0, y1, d, c, i
 
     Const dA = 0.5
     t = _IIf(dA = 1, (O + 1) * dA, _IIf(dA > 1, (dA ^ (O + 1)) / (dA - 1), (1 - dA ^ (O + 1)) / (1 - dA)))

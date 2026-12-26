@@ -11,6 +11,5 @@ Function MainScreen& (W As _Unsigned Integer, H As _Unsigned Integer) Static
   End If
 
   MainScreen = ScreenHandle
-  _FPS Game.Fps
   Game.State = GameState_Play
 End Sub

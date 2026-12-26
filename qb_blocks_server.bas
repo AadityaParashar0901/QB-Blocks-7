@@ -3,6 +3,8 @@ $Console:Only
 DefLng A-Z
 $ErrorLocation:On
 
+Const LogLevel = 0
+
 '$Include:'bi/vector.bi'
 '$Include:'lib/queue.bi'
 '$Include:'lib/hashtable.bi'
@@ -18,6 +20,7 @@ End Type
 Dim Shared As Game Game
 
 Assets_Load "assets/assets.list"
+Biomes_Load "common/biomes.list"
 Do
   _Limit 60
   Game.Tick = Game.Tick + 1
@@ -35,6 +38,7 @@ System
 '$Include:'server/network.bm'
 '$Include:'server/player.bm'
 '$Include:'common/assets.bm'
+'$Include:'common/biomes.bm'
 '$Include:'server/chunk.bm'
 '$Include:'server/area.bm'
 '$Include:'common/chunk.bm'
@@ -46,6 +50,7 @@ $Checking:Off
 '$Include:'lib/fastcvl.bm'
 '$Include:'lib/fastmkl.bm'
 '$Include:'lib/tokenizer.bm'
+'$Include:'lib/array.bm'
 
 '$Include:'common/log.bm'
 '$Include:'lib/liststring.bm'

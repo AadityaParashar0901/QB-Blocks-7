@@ -4,6 +4,8 @@ $Resize:On
 DefLng A-Z
 Randomize Timer
 
+Const LogLevel = 0
+
 '$Include:'lib/fps.bi'
 '$Include:'bi/vector.bi'
 '$Include:'lib/queue.bi'

@@ -1,4 +1,5 @@
 '$Include:'../common/chunk.bi'
+'$Include:'../common/biome.bi'
 '$Include:'../common/area.bi'
 Const Areas_MaxCache = 16
 Dim Shared As Chunk Chunks(0 To 15, 0 To 15)

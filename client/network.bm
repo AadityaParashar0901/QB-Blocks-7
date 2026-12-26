@@ -52,7 +52,7 @@ Sub Network_Listen () Static
         End If
         Chunks(tmpChunk.X, tmpChunk.Z) = tmpChunk
       Else
-        LogPrint "Ignoring Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ")"
+        LogDebug "Ignoring Chunk (" + _ToStr$(tmpChunk.X) + ", " + _ToStr$(tmpChunk.Z) + ")"
       End If
 
     Case Else:
@@ -70,7 +70,7 @@ Sub Network_Send (Code As _Unsigned _Byte, Payload As String) Static
     Host = Network_Host&("")
     Put #Host, , OutputBuffer
     OutputBuffer = ""
-    TimeOut = 6
+    TimeOut = 1
   Else
     TimeOut = TimeOut - 1
   End If

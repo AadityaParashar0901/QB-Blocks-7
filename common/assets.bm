@@ -78,7 +78,7 @@ Sub Assets_Load (File$) Static
     T$ = "["
     For J = 0 To 5: T$ = T$ + _IIf(Assets_Blocks(I).Faces(J), Assets_Textures(Assets_Blocks(I).Faces(J)).Name, "_") + _IIf(J < 5, ",", "]"): Next J
     F$ = _IIf(Assets_Blocks(I).Flora, "Flora ", "") + _IIf(Assets_Blocks(I).Transparent, "Transparent ", "") + _IIf(Assets_Blocks(I).Omit, "Omit ", "")
-    LogPrint "Block " + _ToStr$(I) + ":    Name: " + Assets_Blocks(I).Name + ", Textures: " + T$ + _IIf(Len(F$), ", Flags: [" + _Trim$(F$) + "]", "")
+    LogDebug "Block " + _ToStr$(I) + ":    Name: " + Assets_Blocks(I).Name + ", Textures: " + T$ + _IIf(Len(F$), ", Flags: [" + _Trim$(F$) + "]", "")
   Next I
   Assets_Blocks_BuildHashTable
 End Sub

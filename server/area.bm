@@ -7,41 +7,89 @@ Function Area_GetLeastUsed~%% () Static
   Area_GetLeastUsed~%% = M
 End Function
 Sub Area_Generate (I As _Unsigned Long, AX As Long, AZ As Long) Static
+  Static As Long PX, PZ
   Static As Single ST
   ST = Timer(0.001)
 
   Areas(I).X = AX: Areas(I).Z = AZ
-  Area_Generate_Blocks I
+  PX = AX * 256: PZ = AZ * 256
+  Array_Clear _Offset(Areas(I).BiomeMap()), Len(Areas(I).BiomeMap())
+  Array_Clear _Offset(Areas(I).HeightMap()), Len(Areas(I).HeightMap())
+  Array_Clear _Offset(Areas(I).HillMap()), Len(Areas(I).HillMap())
+  Array_Clear _Offset(Areas(I).FeatureMap()), Len(Areas(I).FeatureMap())
+  Area_Generate_Biome I, AX, AZ, PX, PZ
+  Area_Generate_Blocks I, AX, AZ, PX, PZ
+  Area_Generate_Features I, AX, AZ, PX, PZ
 
-  LogPrint "Generated Area: " + _ToStr$(AX) + ", " + _ToStr$(AZ) + " in " + _ToStr$(Timer(0.001) - ST) + " seconds"
+  LogDebug "Generated Area: " + _ToStr$(AX) + ", " + _ToStr$(AZ) + " in " + _ToStr$(Timer(0.001) - ST) + " seconds"
   Area_Save I, AX, AZ
 End Sub
-Sub Area_Generate_Blocks (I As _Unsigned Long) Static
-  Static As Long AX, AZ, PX, PZ, X, Y, Z
+Sub Area_Generate_Biome (I As _Unsigned Long, AX As Long, AZ As Long, PX As Long, PZ As Long) Static
+End Sub
+Sub Area_Generate_Blocks (I As _Unsigned Long, AX As Long, AZ As Long, PX As Long, PZ As Long) Static
+  Static As Long X, Y, Z
   Static As Single H
-  Static As Integer iH
-  AX = Areas(I).X: AZ = Areas(I).Z
-  PX = AX * 256: PZ = AZ * 256
+  Static As Integer iH, cH
+  Static As _Unsigned _Byte Block
 
-  PerlinFractal2DCache Areas(I).HeightMap(), PX, PZ, 0, 64
+  PerlinFractal2DCache Areas(I).HeightMap(), PX, PZ, 7, 256
+  PerlinFractal2DCache Areas(I).HillMap(), PX, PZ, 7, 64
   For X = 0 To 255: For Z = 0 To 255
-    H = 128 + _Clamp(-128, 128 * Areas(I).HeightMap(X, Z), 127)
-    For Y = 0 To 255
-      Areas(I).Blocks(X, Y, Z) = _IIf(Y < H, Assets_Blocks_Get("grass"), 0)
+    Areas(I).HeightMap(X, Z) = (Areas(I).HeightMap(X, Z) + 1) / 2
+    H = _Clamp(0, Areas(I).HeightMap(X, Z) * 256, 255)
+    Areas(I).HeightMap(X, Z) = H
+    iH = Int(H): cH = CInt(H)
+    For Y = 0 To 64
+      Select Case Y
+        Case Is > cH: Block = Assets_Blocks_Get("water")
+        Case Is > iH - 2: Block = Assets_Blocks_Get("dirt")
+        Case Else: Block = Assets_Blocks_Get("stone")
+      End Select
+      Areas(I).Blocks(X, Y, Z) = Block
+      If Block = 0 Then LogDebug "STOOPIDITY"
+    Next Y
+    For Y = 65 To 255
+      Select Case Y
+        Case Is > iH: Block = 0
+        Case iH: Block = Assets_Blocks_Get("grass")
+        Case Is > iH - 2: Block = Assets_Blocks_Get("grass")
+        Case Else: Block = Assets_Blocks_Get("stone")
+      End Select
+      Areas(I).Blocks(X, Y, Z) = Block
+      If Block = 0 _AndAlso Y <= iH Then LogDebug "STOOPIDITY"
     Next Y
   Next Z, X
   Areas(I).State = AREA_STATE_BLOCKS
 End Sub
-Sub Area_Generate_Features (I As _Unsigned Long) Static
-  Static As Long AX, AZ, PX, PZ, X, Y, Z
-  AX = Areas(I).X: AZ = Areas(I).Z
-  PX = AX * 256: PZ = PZ * 256
+Sub Area_Generate_Features (I As _Unsigned Long, AX As Long, AZ As Long, PX As Long, PZ As Long) Static
+  Static As Long X, Y, Z
+  Static As _Unsigned _Byte F
 
-  PerlinFractal2DCache Areas(I).FeatureMap(), PX, PZ, 0, 64
+  PerlinFractal2DCache Areas(I).FeatureMap(), PX, PZ, 7, 4
   For X = 0 To 255: For Z = 0 To 255
+    F = _Clamp(0, 128 + Areas(I).FeatureMap(X, Z) * 128, 255)
+    Y = Areas(I).HeightMap(X, Z)
+    Select Case F
+      Case 87: Area_Feature_Tree I, X, Y, Z
+      Case 90: Area_Feature_BigTree I, X, Y, Z
+    End Select
   Next Z, X
 End Sub
 Sub Area_Feature_Tree (I As _Unsigned Long, X As Integer, Y As Integer, Z As Integer) Static
+  Static As _Byte dX, dY, dZ
+  If X < 1 Or X > 254 Or Y < 1 Or Y > 254 Or Z < 1 Or Z > 254 Then Exit Sub
+
+  For dY = 0 To 3
+    Areas(I).Blocks(X, Y + dY, Z) = Assets_Blocks_Get("oak_log")
+  Next dY
+  For dX = -1 To 1
+    For dZ = -1 To 1
+      Areas(I).Blocks(X + dX, Y + dY, Z + dZ) = Assets_Blocks_Get("oak_leaves")
+      Areas(I).Blocks(X + dX, Y + dY + 1, Z + dZ) = Assets_Blocks_Get("oak_leaves")
+  Next dZ, dX
+End Sub
+Sub Area_Feature_BigTree (I As _Unsigned Long, X As Integer, Y As Integer, Z As Integer) Static
+
 End Sub
 
 Sub Area_GetChunk (CX As Long, CZ As Long, C As Chunk) Static
@@ -63,7 +111,7 @@ Sub Area_GetChunk (CX As Long, CZ As Long, C As Chunk) Static
   For X = 0 To 15: For Y = 0 To 255: For Z = 0 To 15
         Block = Areas(I).Blocks(tX + X, Y, tZ + Z)
         C.Blocks(X, Y, Z) = Block
-        C.Visibility(Y) = C.Visibility(Y) Or _ShL(1, Abs(Block = 0))
+        C.Visibility(Y) = C.Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
   Next Z, Y, X
   C.Generated = -1
   C.Queued = 0
