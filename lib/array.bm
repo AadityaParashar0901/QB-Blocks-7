@@ -1,0 +1,6 @@
+Sub Array_Clear (ArrayOffset As _Offset, ArraySize As _Unsigned Long) Static
+  Static M As _Mem
+  M = _Mem(ArrayOffset, ArraySize)
+  _MemFill M, M.Offset, M.Size, 0 As _Unsigned _Byte
+  _MemFree M
+End Sub

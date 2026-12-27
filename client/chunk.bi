@@ -10,7 +10,7 @@ Type RenderData
   As Vec3Int VertexArray(0 To RenderData_ArraySize, 1 To Blocks_TotalTypes)
   As _Unsigned Long Vertices(1 To Blocks_TotalTypes)
 End Type
-Const Chunks_MaxRenderDistance = 13
+Const Chunks_MaxRenderDistance = 9
 Dim Shared As Chunk Chunks(0, 0)
 Dim Shared As RenderData Renders(0, 0)
 Dim Shared As Queue Chunks_Queue, Render_Queue: Queue_New Chunks_Queue, 8: Queue_New Render_Queue, 8

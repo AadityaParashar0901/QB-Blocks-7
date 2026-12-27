@@ -1,6 +1,10 @@
 Sub Assets_Load (File$) Static
   Static As _Unsigned Long I
   Static L$: L$ = Tokenizer$(_ReadFile$(File$))
+
+  Assets_Blocks(0).Name = "air"
+  Assets_Blocks(0).Transparent = 1
+
   For I = 1 To ListStringLength(L$)
     Word$ = ListStringGet(L$, I)
     Select Case Word$
@@ -25,7 +29,7 @@ Sub Assets_Load (File$) Static
             Case "}": Exit Do
             Case "name": NewBlock = UBound(Assets_Blocks) + 1
               I = I + 2
-              ReDim _Preserve As Block Assets_Blocks(1 To NewBlock)
+              ReDim _Preserve As Block Assets_Blocks(0 To NewBlock)
               N$ = ListStringGet(L$, I)
               Assets_Blocks(NewBlock).Name = Mid$(N$, 2, Len(N$) - 2)
               Assets_Blocks(NewBlock).ModelId = 0

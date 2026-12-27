@@ -1,0 +1,14 @@
+"plains" {
+  base_height = 64
+  hill_factor = 4
+  surface_block = "grass"
+  under_surface_block = "dirt"
+  under_surface_height = 2
+}
+"beach" {
+  base_height = 60
+  hill_factor = 4
+  surface_block = "sand"
+  under_surface_block = "sand"
+  under_surface_height = 4
+}
