@@ -5,7 +5,7 @@ Sub GL_GenerateTexture (Handle As Long, Image As Long) Static
   _glGenTextures 1, _Offset(Handle)
   _glBindTexture _GL_TEXTURE_2D, Handle
   W = _Width(Image): H = _Height(Image)
-  For I = 0 To 3
+  For I = 0 To 7
     tmpImage = _NewImage(W, H, 32)
     _PutImage (0, 0)-(W - 1, H - 1), Image, tmpImage, (0, 0)-(_Width(Image) - 1, _Height(Image) - 1)
     M = _MemImage(tmpImage)

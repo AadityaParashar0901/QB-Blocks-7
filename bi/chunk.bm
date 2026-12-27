@@ -1,0 +1,133 @@
+Sub Chunk () Static
+  Static As _Unsigned Integer I
+  For I = 1 To LoadFactor
+    Chunk_Refresh
+  Next I
+End Sub
+Sub Chunk_Refresh () Static
+  Static As Vec3Long ChunksStart, ChunksEnd
+  Static As Vec3Long tmpChunksStart, tmpChunksEnd
+  Static As Long R, D, X, Z
+
+  ThisPlayer.oldChunk = ThisPlayer.Chunk
+  ChunksStart.X = ThisPlayer.Chunk.X - Chunks_MaxRenderDistance
+  ChunksStart.Z = ThisPlayer.Chunk.Z - Chunks_MaxRenderDistance
+  ChunksEnd.X = ThisPlayer.Chunk.X + Chunks_MaxRenderDistance
+  ChunksEnd.Z = ThisPlayer.Chunk.Z + Chunks_MaxRenderDistance
+  ReDim _Retain Chunks(ChunksStart.X To ChunksEnd.X, ChunksStart.Z To ChunksEnd.Z) As Chunk
+
+  For R = 0 To Game.RenderDistance
+    tmpChunksStart.X = ThisPlayer.Chunk.X - R
+    tmpChunksStart.Z = ThisPlayer.Chunk.Z - R
+    tmpChunksEnd.X = ThisPlayer.Chunk.X + R
+    tmpChunksEnd.Z = ThisPlayer.Chunk.Z + R
+    For D = 0 To 3
+      Select Case D
+        Case 0: Z = tmpChunksStart.Z
+        Case 1: X = tmpChunksStart.X
+        Case 2: Z = tmpChunksEnd.Z
+        Case 3: X = tmpChunksEnd.X
+          tmpChunksEnd.Z = tmpChunksEnd.Z - 1
+      End Select
+      Select Case D And 1
+        Case 0
+          For X = tmpChunksStart.X + Sgn(D) To tmpChunksEnd.X
+            If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
+            Chunk_Load X, Z
+            Exit Sub
+          Next X
+
+        Case 1
+          For Z = tmpChunksStart.Z + Sgn(D) To tmpChunksEnd.Z
+            If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
+            Chunk_Load X, Z
+            Exit Sub
+          Next Z
+      End Select
+    Next D
+  Next R
+End Sub
+Function Chunk_InRenderDistance~` (X As Long, Z As Long) Static
+  Chunk_InRenderDistance = (Abs(X - ThisPlayer.Chunk.X) <= Game.RenderDistance) _AndAlso (Abs(Z - ThisPlayer.Chunk.Z) <= Game.RenderDistance)
+End Function
+
+Sub Chunk_Load (CX As Long, CZ As Long) Static
+  Select Case Chunks(CX, CZ).State
+    Case CHUNK_STATE_EMPTY
+      Chunks(CX, CZ).CX = CX: Chunks(CX, CZ).CZ = CZ
+      Chunks(CX, CZ).PX = CX * 16: Chunks(CX, CZ).PZ = CZ * 16
+      Chunk_Load_Biome Chunks(CX, CZ)
+    Case CHUNK_STATE_BIOME
+      Chunk_Load_Blocks Chunks(CX, CZ)
+    Case CHUNK_STATE_BLOCKS
+      Chunk_Load_Features Chunks(CX, CZ)
+    Case CHUNK_STATE_FEATURES
+      Chunk_Load_Render Chunks(CX, CZ)
+    Case CHUNK_STATE_READY
+  End Select
+End Sub
+Sub Chunk_Load_Biome (C As Chunk) Static
+  PerlinFractal2DCache C.TemperatureMap(), C.PX, C.PZ, 0, 256
+  PerlinFractal2DCache C.HumidityMap(), 100 + C.PX, 100 + C.PZ, 0, 256
+  C.State = CHUNK_STATE_BIOME
+End Sub
+Sub Chunk_Load_Blocks (C As Chunk) Static
+  Static As Single H
+  Static As _Unsigned _Byte iH, cH, Block
+  PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 7, 256
+  For X = 0 To 15: For Z = 0 To 15
+      C.HeightMap(X, Z) = _Clamp(0, 128 + C.HeightMap(X, Z) * 128, 255)
+      H = C.HeightMap(X, Z)
+      iH = Int(H): cH = CInt(H)
+
+      For Y = 0 To 63 ' waterlevel
+        Select Case Y
+          Case Is > iH
+            Block = Assets_Blocks_Get("water")
+          Case iH
+            Block = Assets_Blocks_Get("dirt")
+          Case Else
+            Block = Assets_Blocks_Get("stone")
+        End Select
+
+        C.Visibility(Y) = C.Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
+        C.Blocks(X, Y, Z) = Block
+      Next Y
+      For Y = 64 To 255
+        Select Case Y
+          Case Is > iH
+            Block = 0
+          Case iH
+            Block = Assets_Blocks_Get("grass")
+          Case Is > iH - 2
+            Block = Assets_Blocks_Get("dirt")
+          Case Else
+            Block = Assets_Blocks_Get("stone")
+        End Select
+
+        C.Visibility(Y) = C.Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
+        C.Blocks(X, Y, Z) = Block
+      Next Y
+  Next Z, X
+  C.State = CHUNK_STATE_BLOCKS
+End Sub
+Sub Chunk_Load_Features (C As Chunk) Static
+  Static As _Unsigned _Byte H, X, Y, Z
+  PerlinFractal2DCache C.FeatureMap(), 10000 + C.PX, 10000 + C.PZ, 7, 4
+  For X = 0 To 15: For Z = 0 To 15
+      If C.FeatureMap(X, Z) <> 0.87 Then _Continue
+      H = C.HeightMap(X, Z)
+      For Y = H To _Min(H + 1, 255)
+        C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_log")
+      Next Y
+      If Y <= 255 Then C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_leaves")
+  Next Z, X
+  C.State = CHUNK_STATE_FEATURES
+End Sub
+
+Function Chunk_Get~%% (CX As Long, CZ As Long) Static
+  Chunk_Get = 0
+  If Chunk_InRenderDistance(CX, CZ) = 0 Then Exit Sub
+  If Chunks(CX, CZ).State < CHUNK_STATE_BLOCKS Then Chunk_Load CX, CZ
+  Chunk_Get = 1
+End Function

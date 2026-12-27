@@ -14,6 +14,6 @@ Sub PlayerMove (Move As _Unsigned _Byte, AngleX!, AngleY!) Static
   ThisPlayer.Position.Y = ThisPlayer.Position.Y + Velocity.Y * Speed
   ThisPlayer.Position.Z = ThisPlayer.Position.Z + Velocity.Z * Speed
   Velocity.X = _IIf(Abs(Velocity.X) < 0.05, 0, Velocity.X): Velocity.Y = _IIf(Abs(Velocity.Y) < 0.05, 0, Velocity.Y): Velocity.Z = _IIf(Abs(Velocity.Z) < 0.05, 0, Velocity.Z)
-  ThisPlayerData.Chunk.X = Int(ThisPlayer.Position.X / 16)
-  ThisPlayerData.Chunk.Z = Int(ThisPlayer.Position.Z / 16)
+  ThisPlayer.Chunk.X = Int(ThisPlayer.Position.X / 16)
+  ThisPlayer.Chunk.Z = Int(ThisPlayer.Position.Z / 16)
 End Sub

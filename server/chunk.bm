@@ -1,8 +1,0 @@
-Sub Chunk_GetChunk (X As Long, Z As Long, hX As _Unsigned _Byte, hZ As _Unsigned _Byte) Static
-  hX = X And 15: hZ = Z And 15
-  If Chunks(hX, hZ).X = X And Chunks(hX, hZ).Z = Z And Chunks(hX, hZ).Generated Then
-    Exit Sub
-  Else
-    Area_GetChunk X, Z, Chunks(hX, hZ)
-  End If
-End Sub

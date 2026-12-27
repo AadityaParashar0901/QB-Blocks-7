@@ -66,16 +66,16 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
         _glAlphaFunc _GL_GREATER, 0.1
     End Select
 
-    For X = _Max(ThisPlayerData.Chunk.X - Game.RenderDistance, LBound(Renders, 1)) To _Min(ThisPlayerData.Chunk.X + Game.RenderDistance, UBound(Renders, 1))
-      For Z = _Max(ThisPlayerData.Chunk.Z - Game.RenderDistance, LBound(Renders, 2)) To _Min(ThisPlayerData.Chunk.Z + Game.RenderDistance, UBound(Renders, 2))
-        If Renders(X, Z).Ready = 0 Then _Continue
+    For X = _Max(ThisPlayer.Chunk.X - Game.RenderDistance, LBound(Chunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.RenderDistance, UBound(Chunks, 1))
+      For Z = _Max(ThisPlayer.Chunk.Z - Game.RenderDistance, LBound(Chunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.RenderDistance, UBound(Chunks, 2))
+        If Chunks(X, Z).State < CHUNK_STATE_READY Then _Continue
 
-        _glVertexPointer 3, _GL_SHORT, 0, _Offset(Renders(X, Z).VertexArray(0, I))
-        _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Renders(X, Z).TextureArray(0, I))
-        _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Renders(X, Z).ColorArray(0, I))
-        _glDrawArrays _GL_QUADS, 0, Renders(X, Z).Vertices(I)
-        ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Renders(X, Z).Vertices(I)), 0)
-        QuadsCount = QuadsCount + _ShR(Renders(X, Z).Vertices(I), 2)
+        _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(X, Z).VertexArray(0, I))
+        _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(X, Z).TextureArray(0, I))
+        _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(X, Z).ColorArray(0, I))
+        _glDrawArrays _GL_QUADS, 0, Chunks(X, Z).Vertices(I)
+        ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Chunks(X, Z).Vertices(I)), 0)
+        QuadsCount = QuadsCount + _ShR(Chunks(X, Z).Vertices(I), 2)
     Next Z, X
 
     Select Case I

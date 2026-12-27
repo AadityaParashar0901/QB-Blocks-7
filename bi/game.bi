@@ -14,6 +14,3 @@ Game.MouseSensitivityX = 0.5
 Game.MouseSensitivityY = 0.25
 Const GameState_Play = 1
 Const GameState_Pause = 2
-Const LoadFactor = 4
-
-_GLRender _BEHIND
