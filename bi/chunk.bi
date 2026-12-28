@@ -1,4 +1,4 @@
-Const RenderData_ArraySize = 8192
+Const RenderData_ArraySize = 4096
 Const Blocks_TotalTypes = 2
 Type Chunk
   As _Unsigned _Byte State
@@ -19,10 +19,14 @@ Type Chunk
   As Vec3Int VertexArray(0 To RenderData_ArraySize, 1 To Blocks_TotalTypes)
   As _Unsigned Long Vertices(1 To Blocks_TotalTypes)
 End Type
+
 Const CHUNK_STATE_EMPTY = 0
 Const CHUNK_STATE_BIOME = 1
 Const CHUNK_STATE_BLOCKS = 2
 Const CHUNK_STATE_FEATURES = 3
 Const CHUNK_STATE_READY = 4
+
 Dim Shared As Chunk Chunks(0 To 0, 0 To 0)
-LogDebug "Total Data Size: " + _ToStr$(Len(Chunks(0, 0)))
+Dim Shared As Queue ChunkQueue: Queue_New ChunkQueue, 8
+
+LogDebug "Chunk Data Size: " + _ToStr$(Len(Chunks(0, 0)))

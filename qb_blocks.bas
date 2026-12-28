@@ -16,6 +16,7 @@ Const LogLevel = 0
 
 '$Include:'bi/assets.bi'
 '$Include:'bi/chunk.bi'
+'$Include:'bi/lodchunk.bi'
 '$Include:'assets/models/cube.bi'
 '$Include:'bi/player.bi'
 
@@ -31,6 +32,7 @@ Do
   If _Resize Then T = MainScreen(_ResizeWidth, _ResizeHeight)
 
   Chunk
+  LodChunk
 Loop
 System
 
@@ -40,8 +42,8 @@ System
 '$Include:'lib/gl.bm'
 '$Include:'bi/screen.bm'
 '$Include:'bi/chunk.bm'
+'$Include:'bi/lodchunk.bm'
 
-'$Include:'lib/perlin.bm'
 '$Include:'bi/player.bm'
 '$Include:'bi/render.bm'
 
@@ -49,17 +51,12 @@ System
 $Checking:Off
 '$Include:'bi/vector.bm'
 '$Include:'lib/queue.bm'
-'$Include:'bi/hashtable.bm'
+'$Include:'lib/hashtable.bm'
 '$Include:'lib/fastcvl.bm'
 '$Include:'lib/fastmkl.bm'
 '$Include:'lib/tokenizer.bm'
-Sub Array_Clear (ArrayOffset As _Offset, ArraySize As _Unsigned Long) Static
-  Static M As _Mem
-  M = _Mem(ArrayOffset, ArraySize)
-  _MemFill M, M.Offset, M.Size, 0 As _Unsigned _Byte
-  _MemFree M
-End Sub
 '$Include:'lib/liststring.bm'
+'$Include:'lib/perlin.bm'
 '$Include:'lib/printsize.bm'
 '$Include:'lib/round.bm'
 '$Include:'bi/log.bm'

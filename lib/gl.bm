@@ -66,16 +66,21 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
         _glAlphaFunc _GL_GREATER, 0.1
     End Select
 
-    For X = _Max(ThisPlayer.Chunk.X - Game.RenderDistance, LBound(Chunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.RenderDistance, UBound(Chunks, 1))
-      For Z = _Max(ThisPlayer.Chunk.Z - Game.RenderDistance, LBound(Chunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.RenderDistance, UBound(Chunks, 2))
-        If Chunks(X, Z).State < CHUNK_STATE_READY Then _Continue
-
-        _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(X, Z).VertexArray(0, I))
-        _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(X, Z).TextureArray(0, I))
-        _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(X, Z).ColorArray(0, I))
-        _glDrawArrays _GL_QUADS, 0, Chunks(X, Z).Vertices(I)
-        ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Chunks(X, Z).Vertices(I)), 0)
-        QuadsCount = QuadsCount + _ShR(Chunks(X, Z).Vertices(I), 2)
+    For X = _Max(ThisPlayer.Chunk.X - Game.LodDistance, LBound(LodChunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.LodDistance, UBound(LodChunks, 1))
+      For Z = _Max(ThisPlayer.Chunk.Z - Game.LodDistance, LBound(LodChunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.LodDistance, UBound(LodChunks, 2))
+        If Chunk_InRenderDistance(X, Z) _AndAlso Chunks(X, Z).State = CHUNK_STATE_READY Then
+          _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(X, Z).VertexArray(0, I))
+          _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(X, Z).TextureArray(0, I))
+          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(X, Z).ColorArray(0, I))
+          _glDrawArrays _GL_QUADS, 0, Chunks(X, Z).Vertices(I)
+          ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Chunks(X, Z).Vertices(I)), 0)
+          QuadsCount = QuadsCount + _ShR(Chunks(X, Z).Vertices(I), 2)
+        ElseIf LodChunks(X, Z).State = LODCHUNK_STATE_READY Then
+          _glVertexPointer 3, _GL_SHORT, 0, _Offset(LodChunks(X, Z).VertexArray(0))
+          _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(LodChunks(X, Z).TextureArray(0))
+          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(LodChunks(X, Z).ColorArray(0))
+          _glDrawArrays _GL_QUADS, 0, LodChunks(X, Z).Vertices
+        End If
     Next Z, X
 
     Select Case I
@@ -98,7 +103,7 @@ End Sub
 Sub GLPrint (Debug_Chunks As _Unsigned Long, Debug_Quads As _Unsigned Long) Static
   _PrintString (0, 0), "FPS (G / L): " + _ToStr$(CLng(GraphicsFps.Fps)) + " / " + _ToStr$(CLng(MainFps.Fps))
   _PrintString (0, 16), "Position: (" + _ToStr$(ThisPlayer.Position.X) + "," + _ToStr$(ThisPlayer.Position.Y) + "," + _ToStr$(ThisPlayer.Position.Z) + "), Angle: (" + _ToStr$(ThisPlayer.Angle.X) + "," + _ToStr$(ThisPlayer.Angle.Y) + ")"
-  _PrintString (0, 32), "Queue: " + _ToStr$(Chunks_Queue.Size) + ", " + _ToStr$(Render_Queue.Size)
+  _PrintString (0, 32), "Queue: " + _ToStr$(ChunkQueue.Size)
   _PrintString (0, 48), "Debug: " + _ToStr$(Debug_Chunks) + " (" + _ToStr$(Debug_Quads) + ")"
 End Sub
 Sub GLMouse () Static
@@ -125,5 +130,27 @@ Sub GLKeyboard (KeyHit As Long) Static
   End Select
 End Function
 Sub GLDebug () Static
-
+  Static As _Unsigned Integer __X, __Z
+  __X = 0
+  For X = _Max(ThisPlayer.Chunk.X - Game.LodDistance, LBound(LodChunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.LodDistance, UBound(LodChunks, 1))
+    __X = __X + 8: __Z = 120 - 8
+    For Z = _Max(ThisPlayer.Chunk.Z - Game.LodDistance, LBound(LodChunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.LodDistance, UBound(LodChunks, 2))
+      __Z = __Z + 8
+      If Chunk_InRenderDistance(X, Z) Then
+        Select Case Chunks(X, Z).State
+          Case CHUNK_STATE_EMPTY: C& = _RGB32(0)
+          Case CHUNK_STATE_BIOME: C& = _RGB32(0, 0, 255)
+          Case CHUNK_STATE_BLOCKS: C& = _RGB32(0, 255, 0)
+          Case CHUNK_STATE_FEATURES: C& = _RGB32(255, 0, 0)
+          Case CHUNK_STATE_READY: C& = _RGB32(255, 255, 255)
+        End Select
+        Line (__X + 4, __Z)-(__X + 7, __Z + 7), C&, BF
+      End If
+      Select Case LodChunks(X, Z).State
+        Case LODCHUNK_STATE_EMPTY: C& = _RGB32(0)
+        Case LODCHUNK_STATE_HEIGHTMAP: C& = _RGB32(0, 0, 255)
+        Case LODCHUNK_STATE_READY: C& = _RGB32(255)
+      End Select
+      Line (__X, __Z)-(__X + 3, __Z + 7), C&, BF
+  Next Z, X
 End Sub

@@ -1,0 +1,63 @@
+Function HashTable_CalculateHash~%% (KeyX&, KeyZ&) Static
+  Static As _Unsigned Long tmp
+  tmp = KeyX& Xor KeyZ&
+  tmp = tmp Xor _ShR(tmp, 16)
+  HashTable_CalculateHash = tmp Xor _ShR(tmp, 8)
+End Function
+
+Function HashTable_Push` (HashTable As HashTable, KeyX As Long, KeyZ As Long, Value As _Unsigned Long) Static
+  Static As _Unsigned _Byte Hash
+  Static K$8: K$8 = MKL$(KeyX) + MKL$(KeyZ)
+  Hash = HashTable_CalculateHash(KeyX, KeyZ)
+  HashTable_Push = 0
+  S~& = 0: Do
+    S~& = InStr(S~& + 1, HashTable.Buffer(Hash), K$8)
+    If S~& = 0 Then Exit Do
+  Loop Until (S~& Mod 12) = 1
+  HashTable.Size(Hash) = HashTable.Size(Hash) + 1
+  HashTable.Buffer(Hash) = HashTable.Buffer(Hash) + K$8 + MKL$(Value)
+  HashTable_Push = -1
+End Function
+
+Function HashTable_Pop` (HashTable As HashTable, KeyX As Long, KeyZ As Long, Value As _Unsigned Long) Static
+  Static As _Unsigned _Byte Hash
+  Static K$8: K$8 = MKL$(KeyX) + MKL$(KeyZ)
+  Hash = HashTable_CalculateHash(KeyX, KeyZ)
+  Value = 0: HashTable_Pop = 0
+  S~& = 0: Do
+    S~& = InStr(S~& + 1, HashTable.Buffer(Hash), K$8)
+    If S~& = 0 Then Exit Function
+  Loop Until (S~& Mod 12) = 1
+  Value = FastCVL(HashTable.Buffer(Hash), S~& + 8)
+  HashTable.Size(Hash) = HashTable.Size(Hash) - 1
+  HashTable.Buffer(Hash) = Left$(HashTable.Buffer(Hash), S~& - 1) + Mid$(HashTable.Buffer(Hash), S~& + 12)
+  HashTable_Pop = -1
+End Function
+
+Function HashTable_Get` (HashTable As HashTable, KeyX As Long, KeyZ As Long, Value As _Unsigned Long) Static
+  Static As _Unsigned _Byte Hash
+  Static K$8: K$8 = MKL$(KeyX) + MKL$(KeyZ)
+  Hash = HashTable_CalculateHash(KeyX, KeyZ)
+  Value = 0: HashTable_Get = 0
+  S~& = 0: Do
+    S~& = InStr(S~& + 1, HashTable.Buffer(Hash), K$8)
+    If S~& = 0 Then Exit Function
+  Loop Until (S~& Mod 12) = 1
+  Value = FastCVL(HashTable.Buffer(Hash), S~& + 8): HashTable_Get = -1
+End Function
+
+Function HashTable_GetAllValues$ (HashTable As HashTable) Static
+  Static As _Unsigned Long Hash
+  Static OutputBuffer$, OutputBufferPosition As _Unsigned Long
+  Static As Long V
+  OutputBuffer$ = String$(1024, 0): OutputBufferPosition = 1
+  For Hash = 0 To UBound(HashTable.Buffer)
+    If Len(OutputBuffer$) < OutputBufferPosition + 3 Then OutputBuffer$ = OutputBuffer$ + String$(1024, 0)
+    For I = 9 To Len(HashTable.Buffer(Hash)) Step 12
+      V = FastCVL(HashTable.Buffer(Hash), I)
+    Next I
+    FastMKL OutputBuffer$, OutputBufferPosition, V: OutputBufferPosition = OutputBufferPosition + 4
+  Next Hash
+  OutputBuffer$ = Left$(OutputBuffer$, OutputBufferPosition - 1)
+  HashTable_GetAllValues$ = OutputBuffer$
+End Function

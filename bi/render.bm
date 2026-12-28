@@ -40,7 +40,7 @@ Sub Chunk_Load_Render (C As Chunk) Static
 
         V = 1 + Assets_Blocks(Block).Transparent
         Queue_Blocks_Size(V) = Queue_Blocks_Size(V) + 1
-        If Queue_Blocks_Size(V) > UBound(Queue_Blocks, 2) Then Exit For
+        If Queue_Blocks_Size(V) >= UBound(Queue_Blocks, 2) Then Exit For
         Queue_Blocks(V, Queue_Blocks_Size(V)) = _ShL(Block, 24) Or _ShL(Visibility, 16) Or _ShL(X, 12) Or _ShL(Y, 4) Or _ShL(Z, 0)
         TotalBlocksCounted = TotalBlocksCounted + 1
       Next Z
@@ -94,8 +94,15 @@ Function AmbientOcclusion~%% (C As Chunk, X As _Unsigned _Byte, Y As Integer, Z 
   AmbientOcclusion~%% = 15 * _Clamp(0, side1 + side2 + corner + CurrentLight, 15)
 End Function
 Function Chunk_GetBlock~%% (C As Chunk, X As _Byte, Y As Integer, Z As _Byte) Static
-  If X < 0 Or X > 15 Or Z < 0 Or Z > 15 Then
+  Static As Long cX, cZ
+  Static As _Unsigned _Byte nX, nZ
+  cX = _IIf(X < 0, C.CX - 1, _IIf(X > 15, C.CX + 1, C.CX))
+  cZ = _IIf(Z < 0, C.CZ - 1, _IIf(Z > 15, C.CZ + 1, C.CZ))
+  nX = X And 15: nZ = Z And 15
+  If Y < 0 Or Y > 255 Then
     Chunk_GetBlock~%% = 0
+  ElseIf cX - C.CX Or cZ - C.CZ Then
+    Chunk_GetBlock~%% = Chunks(cX, cZ).Blocks(nX, Y, nZ)
   Else
     Chunk_GetBlock~%% = C.Blocks(X, Y, Z)
   End If

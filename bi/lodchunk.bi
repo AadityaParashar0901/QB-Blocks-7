@@ -1,0 +1,20 @@
+Type LodChunk
+  As _Unsigned _Byte State
+  As Long CX, CZ, PX, PZ
+
+  As Single HeightMap(0 To 15, 0 To 15)
+
+  As Vec3Byte ColorArray(0 To RenderData_ArraySize)
+  As Vec2Float TextureArray(0 To RenderData_ArraySize)
+  As Vec3Int VertexArray(0 To RenderData_ArraySize)
+  As _Unsigned Long Vertices
+End Type
+
+Const LODCHUNK_STATE_EMPTY = 0
+Const LODCHUNK_STATE_HEIGHTMAP = 1
+Const LODCHUNK_STATE_READY = 2
+
+Dim Shared As LodChunk LodChunks(0 To 0, 0 To 0)
+Dim Shared As Queue LodChunkQueue: Queue_New LodChunkQueue, 8
+
+LogDebug "LOD Chunk Data Size: " + _ToStr$(Len(LodChunks(0, 0)))

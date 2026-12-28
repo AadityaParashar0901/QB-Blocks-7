@@ -1,13 +1,30 @@
 Sub Chunk () Static
-  Static As _Unsigned Integer I
-  For I = 1 To LoadFactor
-    Chunk_Refresh
+  Static As _Unsigned Integer I, Load
+  Static As _Unsigned _Byte FirstRun
+  Static As Long X, Z
+  Static D$8
+
+  Chunk_Refresh FirstRun
+
+  For I = 0 To LoadFactor - 1
+    If Queue_Get(ChunkQueue, I, D$8) Then
+      X = FastCVL(D$8, 1): Z = FastCVL(D$8, 5)
+      Chunk_Load X, Z
+      If Chunks(X, Z).State = CHUNK_STATE_READY Then
+        Queue_Delete ChunkQueue, I
+      End If
+    End If
   Next I
 End Sub
-Sub Chunk_Refresh () Static
+Sub Chunk_Refresh (Force As _Unsigned _Byte) Static
   Static As Vec3Long ChunksStart, ChunksEnd
   Static As Vec3Long tmpChunksStart, tmpChunksEnd
   Static As Long R, D, X, Z
+  Static D$8
+
+  If Force = 1 _AndAlso (ThisPlayer.oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer.oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
+  LogDebug "Refreshing Chunk Queue"
+  Force = 1
 
   ThisPlayer.oldChunk = ThisPlayer.Chunk
   ChunksStart.X = ThisPlayer.Chunk.X - Chunks_MaxRenderDistance
@@ -15,6 +32,7 @@ Sub Chunk_Refresh () Static
   ChunksEnd.X = ThisPlayer.Chunk.X + Chunks_MaxRenderDistance
   ChunksEnd.Z = ThisPlayer.Chunk.Z + Chunks_MaxRenderDistance
   ReDim _Retain Chunks(ChunksStart.X To ChunksEnd.X, ChunksStart.Z To ChunksEnd.Z) As Chunk
+  Queue_Clear ChunkQueue
 
   For R = 0 To Game.RenderDistance
     tmpChunksStart.X = ThisPlayer.Chunk.X - R
@@ -33,15 +51,17 @@ Sub Chunk_Refresh () Static
         Case 0
           For X = tmpChunksStart.X + Sgn(D) To tmpChunksEnd.X
             If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
-            Chunk_Load X, Z
-            Exit Sub
+            FastMKL D$8, 1, X
+            FastMKL D$8, 5, Z
+            Queue_Push ChunkQueue, D$8
           Next X
 
         Case 1
           For Z = tmpChunksStart.Z + Sgn(D) To tmpChunksEnd.Z
             If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
-            Chunk_Load X, Z
-            Exit Sub
+            FastMKL D$8, 1, X
+            FastMKL D$8, 5, Z
+            Queue_Push ChunkQueue, D$8
           Next Z
       End Select
     Next D
@@ -49,6 +69,9 @@ Sub Chunk_Refresh () Static
 End Sub
 Function Chunk_InRenderDistance~` (X As Long, Z As Long) Static
   Chunk_InRenderDistance = (Abs(X - ThisPlayer.Chunk.X) <= Game.RenderDistance) _AndAlso (Abs(Z - ThisPlayer.Chunk.Z) <= Game.RenderDistance)
+End Function
+Function Chunk_InMaxRenderDistance~` (X As Long, Z As Long) Static
+  Chunk_InMaxRenderDistance = (Abs(X - ThisPlayer.Chunk.X) <= Chunks_MaxRenderDistance) _AndAlso (Abs(Z - ThisPlayer.Chunk.Z) <= Chunks_MaxRenderDistance)
 End Function
 
 Sub Chunk_Load (CX As Long, CZ As Long) Static
@@ -74,9 +97,12 @@ End Sub
 Sub Chunk_Load_Blocks (C As Chunk) Static
   Static As Single H
   Static As _Unsigned _Byte iH, cH, Block
-  PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 7, 256
+
+  PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 0, 1024
+  PerlinFractal2DCache C.HeightMap(), 10 + C.PX, 10 + C.PZ, 3, 256
+  PerlinFractal2DCache C.HeightMap(), 100 + C.PX, 100 + C.PZ, 7, 64
   For X = 0 To 15: For Z = 0 To 15
-      C.HeightMap(X, Z) = _Clamp(0, 128 + C.HeightMap(X, Z) * 128, 255)
+      C.HeightMap(X, Z) = _Clamp(0, 256 * (3 + C.HeightMap(X, Z)) / 6, 255)
       H = C.HeightMap(X, Z)
       iH = Int(H): cH = CInt(H)
 
@@ -127,7 +153,9 @@ End Sub
 
 Function Chunk_Get~%% (CX As Long, CZ As Long) Static
   Chunk_Get = 0
-  If Chunk_InRenderDistance(CX, CZ) = 0 Then Exit Sub
-  If Chunks(CX, CZ).State < CHUNK_STATE_BLOCKS Then Chunk_Load CX, CZ
+  If Chunk_InMaxRenderDistance(CX, CZ) = 0 Then Exit Sub
+  If Chunks(CX, CZ).State < CHUNK_STATE_BLOCKS Then
+    Chunk_Load CX, CZ
+  End If
   Chunk_Get = 1
 End Function

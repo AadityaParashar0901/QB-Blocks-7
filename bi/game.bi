@@ -1,12 +1,13 @@
 Type Game
   As _Unsigned _Integer64 Tick
-  As _Unsigned Integer Fps, RenderDistance
+  As _Unsigned Integer Fps, RenderDistance, LodDistance
   As _Byte Fog, Fov, State
   As Single MouseSensitivityX, MouseSensitivityY
 End Type
 Dim Shared As Game Game
 Game.Tick = 0
-Game.RenderDistance = 8
+Game.RenderDistance = 1
+Game.LodDistance = 2
 Game.Fps = 90
 Game.Fog = -1
 Game.Fov = 70
