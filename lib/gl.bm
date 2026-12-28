@@ -68,7 +68,7 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
 
     For X = _Max(ThisPlayer.Chunk.X - Game.LodDistance, LBound(LodChunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.LodDistance, UBound(LodChunks, 1))
       For Z = _Max(ThisPlayer.Chunk.Z - Game.LodDistance, LBound(LodChunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.LodDistance, UBound(LodChunks, 2))
-        If Chunk_InRenderDistance(X, Z) _AndAlso Chunks(X, Z).State = CHUNK_STATE_READY Then
+        If Chunk_InRenderDistance(X, Z) _AndAlso Vec3Distance(ThisPlayer.Position.X - X * 16, ThisPlayer.Position.Y, ThisPlayer.Position.Z - Z * 16) <= 256 _AndAlso Chunks(X, Z).State = CHUNK_STATE_READY Then
           _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(X, Z).VertexArray(0, I))
           _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(X, Z).TextureArray(0, I))
           _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(X, Z).ColorArray(0, I))

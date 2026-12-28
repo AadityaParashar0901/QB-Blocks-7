@@ -1,12 +1,13 @@
+Const LodRenderData_ArraySize = 1024
 Type LodChunk
   As _Unsigned _Byte State
   As Long CX, CZ, PX, PZ
 
-  As Single HeightMap(0 To 15, 0 To 15)
+  As Single HeightMap(0 To 31, 0 To 31)
 
-  As Vec3Byte ColorArray(0 To RenderData_ArraySize)
-  As Vec2Float TextureArray(0 To RenderData_ArraySize)
-  As Vec3Int VertexArray(0 To RenderData_ArraySize)
+  As Vec3Byte ColorArray(0 To LodRenderData_ArraySize)
+  As Vec2Float TextureArray(0 To LodRenderData_ArraySize)
+  As Vec3Int VertexArray(0 To LodRenderData_ArraySize)
   As _Unsigned Long Vertices
 End Type
 

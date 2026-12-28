@@ -1,3 +1,6 @@
 Function isVec2LongEqual` (A As Vec2Long, B As Vec2Long) Static
   isVec2LongEqual = (A.X = B.X _AndAlso A.Z = B.Z)
 End Function
+Function Vec3Distance! (dX, dY, dZ) Static
+  Vec3Distance! = _HyPot(_HyPot(dX, dY), dZ)
+End Function

@@ -6,8 +6,8 @@ Type Game
 End Type
 Dim Shared As Game Game
 Game.Tick = 0
-Game.RenderDistance = 1
-Game.LodDistance = 2
+Game.RenderDistance = 8
+Game.LodDistance = 32
 Game.Fps = 90
 Game.Fog = -1
 Game.Fov = 70

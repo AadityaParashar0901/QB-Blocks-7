@@ -47,7 +47,7 @@ Sub LodChunk_Load_HeightMap (C As LodChunk) Static
   PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 0, 1024
   PerlinFractal2DCache C.HeightMap(), 10 + C.PX, 10 + C.PZ, 3, 256
   PerlinFractal2DCache C.HeightMap(), 100 + C.PX, 100 + C.PZ, 7, 64
-  For X = 0 To 15: For Z = 0 To 15
+  For X = 0 To 31: For Z = 0 To 31
       C.HeightMap(X, Z) = CInt(_Clamp(0, 256 * (3 + C.HeightMap(X, Z)) / 6, 255))
   Next Z, X
   C.State = LODCHUNK_STATE_HEIGHTMAP
@@ -65,7 +65,7 @@ Sub LodChunk_Load_Render (C As LodChunk) Static
       Block = _IIf(Y >= 63, Assets_Blocks_Get("grass"), Assets_Blocks_Get("water"))
       Texture = Assets_Blocks(Block).Faces(2)
       For CubeId = 8 To 11
-        Y = C.HeightMap(_Clamp(0, X + CubeVertex(CubeId).X, 15), _Clamp(0, Z + CubeVertex(CubeId).Z, 15))
+        Y = C.HeightMap(_Clamp(0, X + CubeVertex(CubeId).X, 31), _Clamp(0, Z + CubeVertex(CubeId).Z, 31))
         C.VertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X
         C.VertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y
         C.VertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z
