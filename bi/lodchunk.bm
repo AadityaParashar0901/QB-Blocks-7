@@ -1,14 +1,40 @@
 Sub LodChunk () Static
+  Static As _Unsigned Integer I, Load
+  Static As _Unsigned _Byte FirstRun, Level
+  Static As Long X, Z
+  Static D$8
+
+  LodChunk_Refresh FirstRun
+
+  For I = 0 To LoadFactor - 1
+    If Queue_Get(LodChunkQueue, I, D$9) = 0 Then _Continue
+
+    X = FastCVL(D$9, 1): Z = FastCVL(D$9, 5): Level = _Clamp(0, Asc(D$9, 9), Lod_MaxLevel)
+    LodChunk_Load X, Z, Level
+    If LodChunks(X, Z).State = LODCHUNK_STATE_READY Then
+      Queue_Delete LodChunkQueue, I
+    End If
+  Next I
+End Sub
+Sub LodChunk_Refresh (Force As _Unsigned _Byte) Static
   Static As Vec3Long tmpChunksStart, tmpChunksEnd
   Static As Long R, D, X, Z
+  Static D$8
 
+  If Force = 1 _AndAlso (ThisPlayer.oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer.oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
+  LogDebug "Refreshing Lod Chunk Queue"
+  Force = 1
+
+  ThisPlayer.oldChunk = ThisPlayer.Chunk
   tmpChunksStart.X = ThisPlayer.Chunk.X - Game.LodDistance: tmpChunksStart.Z = ThisPlayer.Chunk.Z - Game.LodDistance
   tmpChunksEnd.X = ThisPlayer.Chunk.X + Game.LodDistance: tmpChunksEnd.Z = ThisPlayer.Chunk.Z + Game.LodDistance
   ReDim _Retain LodChunks(tmpChunksStart.X To tmpChunksEnd.X, tmpChunksStart.Z To tmpChunksEnd.Z) As LodChunk
+  Queue_Clear LodChunkQueue
 
   For R = 0 To Game.LodDistance
     tmpChunksStart.X = ThisPlayer.Chunk.X - R: tmpChunksStart.Z = ThisPlayer.Chunk.Z - R
     tmpChunksEnd.X = ThisPlayer.Chunk.X + R: tmpChunksEnd.Z = ThisPlayer.Chunk.Z + R
+    Level = 0 ' _ShR(R, 3)
     For D = 0 To 3
       Select Case D
         Case 0: Z = tmpChunksStart.Z
@@ -20,55 +46,83 @@ Sub LodChunk () Static
       Select Case D And 1
         Case 0
           For X = tmpChunksStart.X + Sgn(D) To tmpChunksEnd.X
-            If LodChunks(X, Z).State = LODCHUNK_STATE_READY Then _Continue
+            If LBound(LodChunks, 1) > X _OrElse X > UBound(LodChunks, 1) _OrElse LBound(LodChunks, 2) > Z _OrElse Z > UBound(LodChunks, 2) Then _Continue
+            If LodChunks(X, Z).State = LODCHUNK_STATE_READY _AndAlso LodChunks(X, Z).Level = Level Then _Continue
 
-            LodChunk_Load X, Z
-            Exit Sub
+            FastMKL D$9, 1, X
+            FastMKL D$9, 5, Z
+            Asc(D$9, 9) = Level
+            Queue_Push LodChunkQueue, D$9
           Next X
 
         Case 1
           For Z = tmpChunksStart.Z + Sgn(D) To tmpChunksEnd.Z
-            If LodChunks(X, Z).State = LODCHUNK_STATE_READY Then _Continue
+            If LBound(LodChunks, 1) > X _OrElse X > UBound(LodChunks, 1) _OrElse LBound(LodChunks, 2) > Z _OrElse Z > UBound(LodChunks, 2) Then _Continue
+            If LodChunks(X, Z).State = LODCHUNK_STATE_READY _AndAlso LodChunks(X, Z).Level = Level Then _Continue
 
-            LodChunk_Load X, Z
-            Exit Sub
+            FastMKL D$9, 1, X
+            FastMKL D$9, 5, Z
+            Asc(D$9, 9) = Level
+            Queue_Push LodChunkQueue, D$9
           Next Z
       End Select
     Next D
   Next R
 End Sub
-Sub LodChunk_Load (CX As Long, CZ As Long) Static
+Sub LodChunk_Load (CX As Long, CZ As Long, Level As _Unsigned _Byte) Static
+  Static As LodChunk EmptyLodChunk
+  LodChunks(CX, CZ) = EmptyLodChunk
   LodChunks(CX, CZ).CX = CX: LodChunks(CX, CZ).CZ = CZ
   LodChunks(CX, CZ).PX = CX * 16: LodChunks(CX, CZ).PZ = CZ * 16
+  LodChunks(CX, CZ).Level = Level
+  LodChunk_Load_BiomeMap LodChunks(CX, CZ)
   LodChunk_Load_HeightMap LodChunks(CX, CZ)
-  LodChunk_Load_Render LodChunks(CX, CZ)
+  LodChunk_Load_Render LodChunks(CX, CZ), Level
+End Sub
+Sub LodChunk_Load_BiomeMap (C As LodChunk) Static
+  PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 0, 256
 End Sub
 Sub LodChunk_Load_HeightMap (C As LodChunk) Static
-  PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 0, 1024
-  PerlinFractal2DCache C.HeightMap(), 10 + C.PX, 10 + C.PZ, 3, 256
-  PerlinFractal2DCache C.HeightMap(), 100 + C.PX, 100 + C.PZ, 7, 64
-  For X = 0 To 31: For Z = 0 To 31
-      C.HeightMap(X, Z) = CInt(_Clamp(0, 256 * (3 + C.HeightMap(X, Z)) / 6, 255))
+  Static As _Unsigned _Byte I
+
+  For I = 0 To 7
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 256
+  Next I
+  For I = 8 To 15
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 1, 64
+  Next I
+  For I = 16 To 19
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 2, 32
+  Next I
+
+  For X = 0 To 16: For Z = 0 To 16
+      C.BiomeMap(X, Z) = 3 * (1 + C.BiomeMap(X, Z)) / 2
+      C.HeightMap(X, Z) = Int(_Clamp(0, 128 * (I + C.HeightMap(X, Z)) / I, 255))
   Next Z, X
   C.State = LODCHUNK_STATE_HEIGHTMAP
 End Sub
-Sub LodChunk_Load_Render (C As LodChunk) Static
+Sub LodChunk_Load_Render (C As LodChunk, Level As _Unsigned _Byte) Static
   Static As _Unsigned Long VertexId
-  Static As _Unsigned _Byte Block
-  Static As _Unsigned _Byte CubeId
+  Static As _Unsigned _Byte Block, SurfaceBlock
+  Static As _Unsigned _Byte CubeId, X, Y, Z, H, Light
   Static As _Unsigned Integer Texture
   Static As Single TextureCoordMultiplier: TextureCoordMultiplier = 1 / (_Ceil(Sqr(UBound(Assets_Textures))))
 
   VertexId = 0
-  For X = 0 To 15: For Z = 0 To 15
-      Y = C.HeightMap(X, Z)
-      Block = _IIf(Y >= 63, Assets_Blocks_Get("grass"), Assets_Blocks_Get("water"))
+  Static As _Unsigned _Byte LodStep: LodStep = _ShL(1, Level)
+  For X = 0 To 15 Step LodStep: For Z = 0 To 15 Step LodStep
+      H = C.HeightMap(X, Z)
+      Select Case Int(C.BiomeMap(X, Z))
+        Case 0: SurfaceBlock = Assets_Blocks_Get("sand")
+        Case 1: SurfaceBlock = Assets_Blocks_Get("grass")
+        Case 2: SurfaceBlock = Assets_Blocks_Get("snow")
+      End Select
+      Block = _IIf(H >= 63, SurfaceBlock, Assets_Blocks_Get("water"))
       Texture = Assets_Blocks(Block).Faces(2)
       For CubeId = 8 To 11
-        Y = C.HeightMap(_Clamp(0, X + CubeVertex(CubeId).X, 31), _Clamp(0, Z + CubeVertex(CubeId).Z, 31))
-        C.VertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X
-        C.VertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y
-        C.VertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z
+        C.VertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X * LodStep
+        C.VertexArray(VertexId).Y = H + CubeVertex(CubeId).Y * LodStep
+        C.VertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z * LodStep
         C.TextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
         C.TextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
         C.ColorArray(VertexId).X = 255
@@ -76,6 +130,32 @@ Sub LodChunk_Load_Render (C As LodChunk) Static
         C.ColorArray(VertexId).Z = 255
         VertexId = VertexId + 1
       Next CubeId
+      For Face = 0 To 5
+        Select Case Face
+          Case 0: nX = X + LodStep: nZ = Z: Light = 9
+          Case 1: nX = X - LodStep: nZ = Z
+          Case 2: Face = 3: _Continue
+          Case 3: _Continue
+          Case 4: nX = X: nZ = Z + LodStep: Light = 11
+          Case 5: nX = X: nZ = Z - LodStep
+        End Select
+        nH = C.HeightMap(_Clamp(0, nX, 31), _Clamp(0, nZ, 31))
+        Texture = Assets_Blocks(Block).Faces(Face)
+        If Texture = 0 Then _Continue
+        For Y = nH To H Step LodStep
+          For CubeId = _ShL(Face, 2) To _ShL(Face, 2) + 3
+            C.VertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X * LodStep
+            C.VertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y * LodStep
+            C.VertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z * LodStep
+            C.TextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
+            C.TextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
+            C.ColorArray(VertexId).X = 15 * Light
+            C.ColorArray(VertexId).Y = 15 * Light
+            C.ColorArray(VertexId).Z = 15 * Light
+            VertexId = VertexId + 1
+          Next CubeId
+        Next Y
+      Next Face
   Next Z, X
   C.Vertices = VertexId
   C.State = LODCHUNK_STATE_READY

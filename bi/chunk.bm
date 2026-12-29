@@ -7,12 +7,12 @@ Sub Chunk () Static
   Chunk_Refresh FirstRun
 
   For I = 0 To LoadFactor - 1
-    If Queue_Get(ChunkQueue, I, D$8) Then
-      X = FastCVL(D$8, 1): Z = FastCVL(D$8, 5)
-      Chunk_Load X, Z
-      If Chunks(X, Z).State = CHUNK_STATE_READY Then
-        Queue_Delete ChunkQueue, I
-      End If
+    If Queue_Get(ChunkQueue, I, D$8) = 0 Then _Continue
+
+    X = FastCVL(D$8, 1): Z = FastCVL(D$8, 5)
+    Chunk_Load X, Z
+    If Chunks(X, Z).State = CHUNK_STATE_READY Then
+      Queue_Delete ChunkQueue, I
     End If
   Next I
 End Sub
@@ -90,21 +90,34 @@ Sub Chunk_Load (CX As Long, CZ As Long) Static
   End Select
 End Sub
 Sub Chunk_Load_Biome (C As Chunk) Static
-  PerlinFractal2DCache C.TemperatureMap(), C.PX, C.PZ, 0, 256
-  PerlinFractal2DCache C.HumidityMap(), 100 + C.PX, 100 + C.PZ, 0, 256
+  PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 0, 256
   C.State = CHUNK_STATE_BIOME
 End Sub
 Sub Chunk_Load_Blocks (C As Chunk) Static
-  Static As Single H
-  Static As _Unsigned _Byte iH, cH, Block
+  Static As Single H, I
+  Static As _Unsigned _Byte iH, cH, SurfaceBlock, Block
 
-  PerlinFractal2DCache C.HeightMap(), C.PX, C.PZ, 0, 1024
-  PerlinFractal2DCache C.HeightMap(), 10 + C.PX, 10 + C.PZ, 3, 256
-  PerlinFractal2DCache C.HeightMap(), 100 + C.PX, 100 + C.PZ, 7, 64
+  For I = 0 To 7
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 256
+  Next I
+  For I = 8 To 15
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 1, 64
+  Next I
+  For I = 16 To 19
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 2, 32
+  Next I
+
   For X = 0 To 15: For Z = 0 To 15
-      C.HeightMap(X, Z) = _Clamp(0, 256 * (3 + C.HeightMap(X, Z)) / 6, 255)
+      C.HeightMap(X, Z) = _Clamp(0, 128 * (I + C.HeightMap(X, Z)) / I, 255)
+      C.BiomeMap(X, Z) = 3 * (1 + C.BiomeMap(X, Z)) / 2
       H = C.HeightMap(X, Z)
       iH = Int(H): cH = CInt(H)
+
+      Select Case Int(C.BiomeMap(X, Z))
+        Case 0: SurfaceBlock = Assets_Blocks_Get("sand")
+        Case 1: SurfaceBlock = Assets_Blocks_Get("grass")
+        Case 2: SurfaceBlock = Assets_Blocks_Get("snow")
+      End Select
 
       For Y = 0 To 63 ' waterlevel
         Select Case Y
@@ -124,7 +137,7 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
           Case Is > iH
             Block = 0
           Case iH
-            Block = Assets_Blocks_Get("grass")
+            Block = SurfaceBlock
           Case Is > iH - 2
             Block = Assets_Blocks_Get("dirt")
           Case Else
@@ -139,14 +152,15 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
 End Sub
 Sub Chunk_Load_Features (C As Chunk) Static
   Static As _Unsigned _Byte H, X, Y, Z
-  PerlinFractal2DCache C.FeatureMap(), 10000 + C.PX, 10000 + C.PZ, 7, 4
+  PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 7, 4
   For X = 0 To 15: For Z = 0 To 15
-      If C.FeatureMap(X, Z) <> 0.87 Then _Continue
+      F = C.FeatureMap(X, Z)
+      If F < 0.86 _OrElse F > 0.88 Then _Continue
       H = C.HeightMap(X, Z)
       For Y = H To _Min(H + 1, 255)
         C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_log")
       Next Y
-      If Y <= 255 Then C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_leaves")
+      C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_leaves")
   Next Z, X
   C.State = CHUNK_STATE_FEATURES
 End Sub

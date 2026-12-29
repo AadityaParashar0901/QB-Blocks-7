@@ -31,6 +31,7 @@ Do
   Game.Tick = Game.Tick + 1
   If _Resize Then T = MainScreen(_ResizeWidth, _ResizeHeight)
 
+  If Game_GenerateChunks = 0 Then _Continue
   Chunk
   LodChunk
 Loop

@@ -12,14 +12,14 @@ Sub _GL () Static
       _MouseHide _Disable
       GLMouse ' mousebuttons
       GLKeyboard KeyHit ' keyboard
-      GLDraw Debug_Chunks, Debug_Quads
-      GLPrint Debug_Chunks, Debug_Quads
+      GLDraw Debug_Chunks, Debug_Quads, Debug_LodChunks, Debug_LodQuads
+      GLPrint Debug_Chunks, Debug_Quads, Debug_LodChunks, Debug_LodQuads
       PlayerMove 0, 0, 0
 
     Case GameState_Pause:
-      _FPS _Max(15, _ShR(Game.FPS, 2))
-      GLDraw Debug_Chunks, Debug_Quads
-      GLPrint Debug_Chunks, Debug_Quads
+      _FPS _Max(7, _ShR(Game.FPS, 3))
+      GLDraw Debug_Chunks, Debug_Quads, Debug_LodChunks, Debug_LodQuads
+      GLPrint Debug_Chunks, Debug_Quads, Debug_LodChunks, Debug_LodQuads
       If KeyHit = 27 Then Game.State = GameState_Play
       _PrintString ((_Width - _PrintWidth("Paused")) / 2, 32), "Paused"
       _MouseShow
@@ -27,8 +27,10 @@ Sub _GL () Static
   GLDebug
   _Display
 End Sub
-Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
+Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChunksCount As _Unsigned Long, LodQuadsCount As _Unsigned Long) Static
   Static As Long TextureAtlas
+  Static As _Byte InRenderDistance
+
   _glViewport 0, 0, _Width - 1, _Height - 1
   _glEnable _GL_BLEND
   _glEnable _GL_LINE_SMOOTH
@@ -57,6 +59,7 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
   _glEnableClientState _GL_COLOR_ARRAY
 
   ChunksCount = 0: QuadsCount = 0
+  LodChunksCount = 0: LodQuadsCount = 0
   For I = 1 To Blocks_TotalTypes
     Select Case I
       Case 1
@@ -68,18 +71,21 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
 
     For X = _Max(ThisPlayer.Chunk.X - Game.LodDistance, LBound(LodChunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.LodDistance, UBound(LodChunks, 1))
       For Z = _Max(ThisPlayer.Chunk.Z - Game.LodDistance, LBound(LodChunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.LodDistance, UBound(LodChunks, 2))
-        If Chunk_InRenderDistance(X, Z) _AndAlso Vec3Distance(ThisPlayer.Position.X - X * 16, ThisPlayer.Position.Y, ThisPlayer.Position.Z - Z * 16) <= 256 _AndAlso Chunks(X, Z).State = CHUNK_STATE_READY Then
+        InRenderDistance = LBound(Chunks, 1) <= X _AndAlso X <= UBound(Chunks, 1) _AndAlso LBound(Chunks, 2) <= Z _AndAlso Z <= UBound(Chunks, 2)
+        If InRenderDistance _AndAlso Vec3Distance(ThisPlayer.Position.X - X * 16, ThisPlayer.Position.Y, ThisPlayer.Position.Z - Z * 16) <= 256 _AndAlso Chunks(X, Z).State = CHUNK_STATE_READY Then
           _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(X, Z).VertexArray(0, I))
           _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(X, Z).TextureArray(0, I))
           _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(X, Z).ColorArray(0, I))
           _glDrawArrays _GL_QUADS, 0, Chunks(X, Z).Vertices(I)
           ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Chunks(X, Z).Vertices(I)), 0)
           QuadsCount = QuadsCount + _ShR(Chunks(X, Z).Vertices(I), 2)
-        ElseIf LodChunks(X, Z).State = LODCHUNK_STATE_READY Then
+        ElseIf I = 1 _AndAlso LodChunks(X, Z).State = LODCHUNK_STATE_READY Then
           _glVertexPointer 3, _GL_SHORT, 0, _Offset(LodChunks(X, Z).VertexArray(0))
           _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(LodChunks(X, Z).TextureArray(0))
           _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(LodChunks(X, Z).ColorArray(0))
           _glDrawArrays _GL_QUADS, 0, LodChunks(X, Z).Vertices
+          LodChunksCount = LodChunksCount + Sgn(LodChunks(X, Z).Vertices)
+          LodQuadsCount = LodQuadsCount + _ShR(LodChunks(X, Z).Vertices, 2)
         End If
     Next Z, X
 
@@ -100,11 +106,12 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long) Static
   _glDisable _GL_BLEND
   _glFlush
 End Sub
-Sub GLPrint (Debug_Chunks As _Unsigned Long, Debug_Quads As _Unsigned Long) Static
+Sub GLPrint (Debug_Chunks As _Unsigned Long, Debug_Quads As _Unsigned Long, Debug_LodChunks As _Unsigned Long, Debug_LodQuads As _Unsigned Long) Static
   _PrintString (0, 0), "FPS (G / L): " + _ToStr$(CLng(GraphicsFps.Fps)) + " / " + _ToStr$(CLng(MainFps.Fps))
   _PrintString (0, 16), "Position: (" + _ToStr$(ThisPlayer.Position.X) + "," + _ToStr$(ThisPlayer.Position.Y) + "," + _ToStr$(ThisPlayer.Position.Z) + "), Angle: (" + _ToStr$(ThisPlayer.Angle.X) + "," + _ToStr$(ThisPlayer.Angle.Y) + ")"
-  _PrintString (0, 32), "Queue: " + _ToStr$(ChunkQueue.Size)
-  _PrintString (0, 48), "Debug: " + _ToStr$(Debug_Chunks) + " (" + _ToStr$(Debug_Quads) + ")"
+  If GL_ShowDebugScreen = 0 Then Exit Sub
+  _PrintString (0, 32), "Queue: " + _ToStr$(ChunkQueue.Size) + "," + _ToStr$(LodChunkQueue.Size)
+  _PrintString (0, 48), "Debug: " + _ToStr$(Debug_Chunks) + " (" + _ToStr$(Debug_Quads) + "), " + _ToStr$(Debug_LodChunks) + " (" + _ToStr$(Debug_LodQuads) + ")"
 End Sub
 Sub GLMouse () Static
   While _MouseInput
@@ -126,11 +133,16 @@ Sub GLKeyboard (KeyHit As Long) Static
   If _KeyDown(83) Or _KeyDown(115) Then PlayerMove 1, ThisPlayer.Angle.X + 90, 0
   Select Case KeyHit
     Case 27: Game.State = GameState_Pause
+    Case 15616: GL_ShowDebugScreen = 1 - GL_ShowDebugScreen
+    Case 15360: Game_GenerateChunks = 1 - Game_GenerateChunks
     Case Else
   End Select
 End Function
 Sub GLDebug () Static
   Static As _Unsigned Integer __X, __Z
+
+  If GL_ShowDebugScreen = 0 Then Exit Sub
+
   __X = 0
   For X = _Max(ThisPlayer.Chunk.X - Game.LodDistance, LBound(LodChunks, 1)) To _Min(ThisPlayer.Chunk.X + Game.LodDistance, UBound(LodChunks, 1))
     __X = __X + 8: __Z = 120 - 8

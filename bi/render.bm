@@ -69,7 +69,7 @@ Sub Chunk_Load_Render (C As Chunk) Static
         C.VertexArray(VertexId, I).Z = C.PZ + Z + CubeVertex(CubeId).Z
         C.TextureArray(VertexId, I).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
         C.TextureArray(VertexId, I).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
-        aoLight = AmbientOcclusion(C, X, Y, Z, CubeId, Light)
+        aoLight = AmbientOcclusion(C, X, Y, Z, CubeId, 15 - Light)
         C.ColorArray(VertexId, I).X = aoLight
         C.ColorArray(VertexId, I).Y = aoLight
         C.ColorArray(VertexId, I).Z = aoLight
@@ -91,7 +91,7 @@ Function AmbientOcclusion~%% (C As Chunk, X As _Unsigned _Byte, Y As Integer, Z 
   corner = 1 - Assets_Blocks(Chunk_GetBlock(C, X + dX, Y + dY, Z + dZ)).Transparent
   side1 = 1 - Assets_Blocks(Chunk_GetBlock(C, X + dX, Y + dY, Z)).Transparent
   side2 = 1 - Assets_Blocks(Chunk_GetBlock(C, X, Y + dY, Z + dZ)).Transparent
-  AmbientOcclusion~%% = 15 * _Clamp(0, side1 + side2 + corner + CurrentLight, 15)
+  AmbientOcclusion~%% = 255 - 15 * _Clamp(0, side1 + side2 + corner + CurrentLight, 15)
 End Function
 Function Chunk_GetBlock~%% (C As Chunk, X As _Byte, Y As Integer, Z As _Byte) Static
   Static As Long cX, cZ

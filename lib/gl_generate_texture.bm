@@ -16,6 +16,6 @@ Sub GL_GenerateTexture (Handle As Long, Image As Long) Static
     H = _ShR(H, 1)
     If W = 0 Or H = 0 Then Exit For
   Next I
-  _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST_MIPMAP_LINEAR
+  _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST_MIPMAP_NEAREST
   _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MAG_FILTER, _GL_NEAREST
 End Sub

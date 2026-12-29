@@ -5,8 +5,7 @@ Type Chunk
   As Long CX, CZ ' chunk position
   As Long PX, PZ ' block position
 
-  As Single TemperatureMap(0 To 15, 0 To 15)
-  As Single HumidityMap(0 To 15, 0 To 15)
+  As Single BiomeMap(0 To 15, 0 To 15)
   As Single HeightMap(0 To 15, 0 To 15)
   As Single FeatureMap(0 To 15, 0 To 15)
 
