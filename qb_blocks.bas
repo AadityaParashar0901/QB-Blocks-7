@@ -21,7 +21,7 @@ Const LogLevel = 0
 '$Include:'bi/player.bi'
 
 Dim Shared As FpsType MainFps, GraphicsFps
-T = MainScreen(640, 480)
+T = MainScreen(1600, 900)
 _GLRender _BEHIND
 
 Assets_Load "assets/assets.list"
@@ -40,13 +40,12 @@ System
 '$Include:'bi/assets.bm'
 '$Include:'lib/gl_generate_texture.bm'
 
-'$Include:'lib/gl.bm'
+'$Include:'bi/gl.bm'
 '$Include:'bi/screen.bm'
 '$Include:'bi/chunk.bm'
 '$Include:'bi/lodchunk.bm'
 
 '$Include:'bi/player.bm'
-'$Include:'bi/render.bm'
 
 '$Include:'lib/fps.bm'
 $Checking:Off

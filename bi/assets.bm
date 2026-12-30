@@ -145,7 +145,7 @@ Function Assets_TextureAtlas& () Static
     X = (X + VARIABLE_TEXTURE_SIZE) Mod _Width(TextureAtlas)
     Y = Y + _IIf(X = 0, VARIABLE_TEXTURE_SIZE, 0)
   Next I
-  GL_GenerateTexture glAtlas, TextureAtlas
+  GL_GenerateTexture glAtlas, TextureAtlas, Game.MipMap
   _SaveImage "generatedTextureAtlas.png", TextureAtlas
   Assets_TextureAtlas = glAtlas
 End Function

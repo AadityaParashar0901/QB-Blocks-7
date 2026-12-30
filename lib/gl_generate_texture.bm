@@ -1,4 +1,4 @@
-Sub GL_GenerateTexture (Handle As Long, Image As Long) Static
+Sub GL_GenerateTexture (Handle As Long, Image As Long, MipMap As _Unsigned _Byte) Static
   Static M As _Mem
   Static As Long tmpImage
   Static As _Unsigned Integer W, H
@@ -16,6 +16,13 @@ Sub GL_GenerateTexture (Handle As Long, Image As Long) Static
     H = _ShR(H, 1)
     If W = 0 Or H = 0 Then Exit For
   Next I
-  _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST_MIPMAP_NEAREST
+  Select Case MipMap
+    Case 0: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST
+    Case 1: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_LINEAR ' bilinear interpolation
+    Case 2: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST_MIPMAP_NEAREST
+    Case 3: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_LINEAR_MIPMAP_NEAREST
+    Case 4: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_NEAREST_MIPMAP_LINEAR
+    Case 5: _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MIN_FILTER, _GL_LINEAR_MIPMAP_LINEAR ' trilinear interpolation
+  End Select
   _glTexParameteri _GL_TEXTURE_2D, _GL_TEXTURE_MAG_FILTER, _GL_NEAREST
 End Sub

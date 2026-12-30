@@ -36,7 +36,7 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
   _glEnable _GL_LINE_SMOOTH
   _glEnable _GL_POLYGON_SMOOTH
   _glEnable _GL_POINT_SMOOTH
-  _glDisable _GL_MULTISAMPLE
+  _glEnable _GL_MULTISAMPLE
   _glEnable _GL_DEPTH_TEST
   _glClearColor 0, 127, 255, 1
   _glClear _GL_COLOR_BUFFER_BIT Or _GL_DEPTH_BUFFER_BIT
@@ -47,6 +47,14 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
   _glLoadIdentity
   _gluPerspective Game.Fov, _Width / _Height, 0.1, 1024
   _glMatrixMode _GL_MODELVIEW
+
+  If Game.Fog Then
+    _glEnable _GL_FOG
+    _glFogi _GL_FOG_MODE, _GL_LINEAR
+    _glFogf _GL_FOG_END, _ShL(Game.LodDistance, 4)
+    _glFogf _GL_FOG_START, 1
+    _glFogf _GL_FOG_DENSITY, 1
+  End If
 
   _glEnable _GL_CULL_FACE
   _glCullFace _GL_BACK
@@ -102,6 +110,7 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
   _glDisableClientState _GL_COLOR_ARRAY
   _glDisable _GL_TEXTURE_2D
   _glDisable _GL_CULL_FACE
+  If Game.Fog Then _glDisable _GL_FOG
   _glDisable _GL_DEPTH_TEST
   _glDisable _GL_BLEND
   _glFlush
@@ -140,6 +149,10 @@ Sub GLKeyboard (KeyHit As Long) Static
 End Function
 Sub GLDebug () Static
   Static As _Unsigned Integer __X, __Z
+  Static As Single Average_ChunkTime, Average_LodChunkTime
+  Static As _Unsigned Integer Total_Chunks, Total_LodChunks
+  Average_ChunkTime = 0: Average_LodChunkTime = 0
+  Total_Chunks = 0: Total_LodChunks = 0
 
   If GL_ShowDebugScreen = 0 Then Exit Sub
 
@@ -148,13 +161,15 @@ Sub GLDebug () Static
     __X = __X + 8: __Z = 120 - 8
     For Z = _Max(ThisPlayer.Chunk.Z - Game.LodDistance, LBound(LodChunks, 2)) To _Min(ThisPlayer.Chunk.Z + Game.LodDistance, UBound(LodChunks, 2))
       __Z = __Z + 8
-      If Chunk_InRenderDistance(X, Z) Then
+      If LBound(Chunks, 1) <= X _AndAlso X <= UBound(Chunks, 1) _AndAlso LBound(Chunks, 2) <= Z _AndAlso Z <= UBound(Chunks, 2) Then
         Select Case Chunks(X, Z).State
           Case CHUNK_STATE_EMPTY: C& = _RGB32(0)
           Case CHUNK_STATE_BIOME: C& = _RGB32(0, 0, 255)
           Case CHUNK_STATE_BLOCKS: C& = _RGB32(0, 255, 0)
           Case CHUNK_STATE_FEATURES: C& = _RGB32(255, 0, 0)
           Case CHUNK_STATE_READY: C& = _RGB32(255, 255, 255)
+            Average_ChunkTime = Average_ChunkTime + Chunks(X, Z).Time
+            Total_Chunks = Total_Chunks + 1
         End Select
         Line (__X + 4, __Z)-(__X + 7, __Z + 7), C&, BF
       End If
@@ -162,7 +177,11 @@ Sub GLDebug () Static
         Case LODCHUNK_STATE_EMPTY: C& = _RGB32(0)
         Case LODCHUNK_STATE_HEIGHTMAP: C& = _RGB32(0, 0, 255)
         Case LODCHUNK_STATE_READY: C& = _RGB32(255)
+          Average_LodChunkTime = Average_LodChunkTime + LodChunks(X, Z).Time
+          Total_LodChunks = Total_LodChunks + 1
       End Select
       Line (__X, __Z)-(__X + 3, __Z + 7), C&, BF
   Next Z, X
+  T$ = _ToStr$(Average_ChunkTime / Total_Chunks) + ", " + _ToStr$(Average_LodChunkTime / Total_LodChunks)
+  _PrintString (_Width - _PrintWidth(T$), 0), T$
 End Sub

@@ -3,8 +3,8 @@ Sub PerlinFractal2DCache (OutputBuffer() As Single, dX As Integer, dY As Integer
     Static As Integer x0, x1, y0, y1, d, c, i
 
     Const dA = 0.5
-    t = _IIf(dA = 1, (O + 1) * dA, _IIf(dA > 1, (dA ^ (O + 1)) / (dA - 1), (1 - dA ^ (O + 1)) / (1 - dA)))
-    a = 1 / t
+    t = _IIf(dA = 1, (O + 1) * dA, _IIf(dA > 1, (dA ^ (O + 1)) / (dA - 1), (1 - dA ^ (2 * (O + 1))) / (1 - dA * dA)))
+    a = 1.414213562373095 / t
     S = 1 / S
 
     x0 = LBound(OutputBuffer, 1): x1 = UBound(OutputBuffer, 1)

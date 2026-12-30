@@ -23,7 +23,6 @@ Sub Chunk_Refresh (Force As _Unsigned _Byte) Static
   Static D$8
 
   If Force = 1 _AndAlso (ThisPlayer.oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer.oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
-  LogDebug "Refreshing Chunk Queue"
   Force = 1
 
   ThisPlayer.oldChunk = ThisPlayer.Chunk
@@ -75,6 +74,8 @@ Function Chunk_InMaxRenderDistance~` (X As Long, Z As Long) Static
 End Function
 
 Sub Chunk_Load (CX As Long, CZ As Long) Static
+  Static ST!
+  ST! = Timer(0.01)
   Select Case Chunks(CX, CZ).State
     Case CHUNK_STATE_EMPTY
       Chunks(CX, CZ).CX = CX: Chunks(CX, CZ).CZ = CZ
@@ -87,24 +88,26 @@ Sub Chunk_Load (CX As Long, CZ As Long) Static
     Case CHUNK_STATE_FEATURES
       Chunk_Load_Render Chunks(CX, CZ)
     Case CHUNK_STATE_READY
+      Exit Sub
   End Select
+  Chunks(CX, CZ).Time = Chunks(CX, CZ).Time + Timer(0.01) - ST!
 End Sub
 Sub Chunk_Load_Biome (C As Chunk) Static
-  PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 0, 256
+  PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 7, 1024
   C.State = CHUNK_STATE_BIOME
 End Sub
 Sub Chunk_Load_Blocks (C As Chunk) Static
   Static As Single H, I
   Static As _Unsigned _Byte iH, cH, SurfaceBlock, Block
 
-  For I = 0 To 7
-    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 256
+  For I = 0 To 0
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 1024
   Next I
-  For I = 8 To 15
-    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 1, 64
+  For I = 1 To 1
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 7, 256
   Next I
-  For I = 16 To 19
-    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 2, 32
+  For I = 2 To 2
+    PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 7, 64
   Next I
 
   For X = 0 To 15: For Z = 0 To 15
@@ -119,7 +122,7 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
         Case 2: SurfaceBlock = Assets_Blocks_Get("snow")
       End Select
 
-      For Y = 0 To 63 ' waterlevel
+      For Y = 0 To WaterLevel - 1
         Select Case Y
           Case Is > iH
             Block = Assets_Blocks_Get("water")
@@ -132,7 +135,7 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
         C.Visibility(Y) = C.Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
         C.Blocks(X, Y, Z) = Block
       Next Y
-      For Y = 64 To 255
+      For Y = WaterLevel To 255
         Select Case Y
           Case Is > iH
             Block = 0
@@ -152,18 +155,123 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
 End Sub
 Sub Chunk_Load_Features (C As Chunk) Static
   Static As _Unsigned _Byte H, X, Y, Z
-  PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 7, 4
+  Static As Single F
+
+  PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 7, 64
+  PerlinFractal2DCache C.FeatureMap(), 100 + C.PX, 100 + C.PZ, 7, 16
   For X = 0 To 15: For Z = 0 To 15
       F = C.FeatureMap(X, Z)
-      If F < 0.86 _OrElse F > 0.88 Then _Continue
+      If F < 0.35 _OrElse F > 0.37 Then _Continue
       H = C.HeightMap(X, Z)
-      For Y = H To _Min(H + 1, 255)
-        C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_log")
+      Block = Assets_Blocks_Get("oak_log")
+      For Y = H To _Min(H + 4, 255)
+        C.Blocks(X, Y, Z) = Block
+        C.Visibility(Y) = C.Visibility(Y) Or 4
       Next Y
       C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_leaves")
+      C.Visibility(Y) = C.Visibility(Y) Or 2
   Next Z, X
   C.State = CHUNK_STATE_FEATURES
 End Sub
+Sub Chunk_Load_Render (C As Chunk) Static
+  Static As _Unsigned Long VertexId
+  Static As _Unsigned _Byte Face, Block, Light, Visibility, aoLight
+  Static As _Unsigned _Byte bX, b_X, bY, b_Y, bZ, b_Z, CubeId
+  Static As _Unsigned Integer Texture
+  Static As Single TextureCoordMultiplier: TextureCoordMultiplier = 1 / (_Ceil(Sqr(UBound(Assets_Textures))))
+  Static As _Unsigned _Integer64 NeighbourBlockData
+  Static As _Unsigned Long Queue_Blocks(1 To Blocks_TotalTypes, 0 To RenderData_ArraySize), TotalBlocksCounted
+  Static As _Unsigned _Integer64 Queue_NeighbourBlocks(1 To Blocks_TotalTypes, 0 To RenderData_ArraySize)
+  Static As _Unsigned Integer Queue_Blocks_Size(1 To Blocks_TotalTypes)
+
+  For I = 1 To Blocks_TotalTypes
+    Queue_Blocks_Size(I) = 0
+  Next I
+  TotalBlocksCounted = 0
+
+  For Y = 0 To 255
+    V = C.Visibility(Y) Or _IIf(Y > 0, C.Visibility(Y - 1), 0) Or _IIf(Y < 255, C.Visibility(Y + 1), 0)
+    If (V = 1) _OrElse (V = 4) Then _Continue
+
+    For X = 0 To 15: For Z = 0 To 15
+        Block = C.Blocks(X, Y, Z)
+        If Block = 0 Then _Continue
+        If X > 0 And X < 15 And Z > 0 And Z < 15 Then
+          bX = C.Blocks(X + 1, Y, Z): b_X = C.Blocks(X - 1, Y, Z)
+          bZ = C.Blocks(X, Y, Z + 1): b_Z = C.Blocks(X, Y, Z - 1)
+        ElseIf Chunk_Get(C.CX + 1, C.CZ) And Chunk_Get(C.CX - 1, C.CZ) And Chunk_Get(C.CX, C.CZ + 1) And Chunk_Get(C.CX, C.CZ - 1) Then
+          bX = _IIf(X = 15, Chunks(C.CX + 1, C.CZ).Blocks(0, Y, Z), C.Blocks(X + 1, Y, Z))
+          b_X = _IIf(X = 0, Chunks(C.CX - 1, C.CZ).Blocks(15, Y, Z), C.Blocks(X - 1, Y, Z))
+          bZ = _IIf(Z = 15, Chunks(C.CX, C.CZ + 1).Blocks(X, Y, 0), C.Blocks(X, Y, Z + 1))
+          b_Z = _IIf(Z = 0, Chunks(C.CX, C.CZ - 1).Blocks(X, Y, 15), C.Blocks(X, Y, Z - 1))
+        Else
+          Exit Sub
+        End If
+        bY = _IIf(Y < 255, C.Blocks(X, Y + 1, Z), 0): b_Y = _IIf(Y > 0, C.Blocks(X, Y - 1, Z), 0)
+
+        NeighbourBlockData = _ShL(bX, 0) Or _ShL(b_X, 8) Or _ShL(bY, 16) Or _ShL(b_Y, 24) Or _ShL(bZ, 32) Or _ShL(b_Z, 40)
+        bX = _IIf(bX, 1 - Assets_Blocks(bX).Transparent, 0): b_X = _IIf(b_X, 1 - Assets_Blocks(b_X).Transparent, 0)
+        bY = _IIf(bY, 1 - Assets_Blocks(bY).Transparent, 0): b_Y = _IIf(b_Y, 1 - Assets_Blocks(b_Y).Transparent, 0)
+        bZ = _IIf(bZ, 1 - Assets_Blocks(bZ).Transparent, 0): b_Z = _IIf(b_Z, 1 - Assets_Blocks(b_Z).Transparent, 0)
+        Visibility = _ShL(bX, 0) Or _ShL(b_X, 1) Or _ShL(bY, 2) Or _ShL(b_Y, 3) Or _ShL(bZ, 4) Or _ShL(b_Z, 5)
+        If Visibility = 63 Then _Continue
+
+        V = 1 + Assets_Blocks(Block).Transparent
+        Queue_Blocks_Size(V) = Queue_Blocks_Size(V) + 1
+        If Queue_Blocks_Size(V) >= UBound(Queue_Blocks, 2) Then Exit For
+        Queue_Blocks(V, Queue_Blocks_Size(V)) = _ShL(Block, 24) Or _ShL(Visibility, 16) Or _ShL(X, 12) Or _ShL(Y, 4) Or _ShL(Z, 0)
+        Queue_NeighbourBlocks(V, Queue_Blocks_Size(V)) = NeighbourBlockData
+        TotalBlocksCounted = TotalBlocksCounted + 1
+      Next Z
+    Next X
+  Next Y
+
+  For I = 1 To Blocks_TotalTypes
+    VertexId = 0
+    For BlockId = 1 To _Min(UBound(Queue_Blocks, 2), Queue_Blocks_Size(I))
+      V = Queue_Blocks(I, BlockId)
+      Block = _ShR(V, 24): If Block = 0 Then _Continue
+      Visibility = _ShR(V, 16) And 63
+      X = _ShR(V, 12) And 15
+      Y = _ShR(V, 4) And 255
+      Z = V And 15
+      For CubeId = 0 To 23
+        If (CubeId And 3) = 0 Then
+          Face = _ShR(CubeId, 2)
+          If Visibility And _ShL(1, Face) Then CubeId = CubeId + 3: _Continue
+          Light = _IIf(Face >= 4, 11, _IIf(Face = 3, 7, _IIf(Face = 2, 15, 9)))
+          Texture = Assets_Blocks(Block).Faces(Face)
+          If Texture = 0 _OrElse (Assets_Blocks(Block).Omit _AndAlso Block = (_ShR(Queue_NeighbourBlocks(I, BlockId), _ShL(Face, 3)) And 255)) Then CubeId = CubeId + 3: _Continue
+        End If
+        C.VertexArray(VertexId, I).X = C.PX + X + CubeVertex(CubeId).X
+        C.VertexArray(VertexId, I).Y = Y + CubeVertex(CubeId).Y
+        C.VertexArray(VertexId, I).Z = C.PZ + Z + CubeVertex(CubeId).Z
+        C.TextureArray(VertexId, I).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
+        C.TextureArray(VertexId, I).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
+        aoLight = AmbientOcclusion(C, X, Y, Z, CubeId, 15 - Light)
+        C.ColorArray(VertexId, I).X = aoLight
+        C.ColorArray(VertexId, I).Y = aoLight
+        C.ColorArray(VertexId, I).Z = aoLight
+        VertexId = VertexId + 1
+      Next CubeId
+    Next BlockId
+    C.Vertices(I) = VertexId
+  Next I
+
+  C.State = CHUNK_STATE_READY
+  If TotalBlocksCounted = 0 Then LogWarn "Block Data is empty for Chunk(" + _ToStr$(C.CX) + ", " + _ToStr$(C.CZ) + ")"
+End Sub
+Function AmbientOcclusion~%% (C As Chunk, X As _Unsigned _Byte, Y As Integer, Z As _Unsigned _Byte, vertexIndex As _Byte, CurrentLight As _Unsigned _Byte) Static
+  Static As _Byte dX, dY, dZ
+  Static As _Byte side1, side2, corner
+  dX = _ShL(CubeVertex(vertexIndex).X, 1) - 1
+  dY = _ShL(CubeVertex(vertexIndex).Y, 1) - 1
+  dZ = _ShL(CubeVertex(vertexIndex).Z, 1) - 1
+  corner = 1 - Assets_Blocks(Chunk_GetBlock(C, X + dX, Y + dY, Z + dZ)).Transparent
+  side1 = 1 - Assets_Blocks(Chunk_GetBlock(C, X + dX, Y + dY, Z)).Transparent
+  side2 = 1 - Assets_Blocks(Chunk_GetBlock(C, X, Y + dY, Z + dZ)).Transparent
+  AmbientOcclusion~%% = 255 - 15 * _Clamp(0, side1 + side2 + corner + CurrentLight, 15)
+End Function
 
 Function Chunk_Get~%% (CX As Long, CZ As Long) Static
   Chunk_Get = 0
@@ -172,4 +280,18 @@ Function Chunk_Get~%% (CX As Long, CZ As Long) Static
     Chunk_Load CX, CZ
   End If
   Chunk_Get = 1
+End Function
+Function Chunk_GetBlock~%% (C As Chunk, X As _Byte, Y As Integer, Z As _Byte) Static
+  Static As Long cX, cZ
+  Static As _Unsigned _Byte nX, nZ
+  cX = _IIf(X < 0, C.CX - 1, _IIf(X > 15, C.CX + 1, C.CX))
+  cZ = _IIf(Z < 0, C.CZ - 1, _IIf(Z > 15, C.CZ + 1, C.CZ))
+  nX = X And 15: nZ = Z And 15
+  If Y < 0 Or Y > 255 Then
+    Chunk_GetBlock~%% = 0
+  ElseIf cX - C.CX Or cZ - C.CZ Then
+    Chunk_GetBlock~%% = Chunks(cX, cZ).Blocks(nX, Y, nZ)
+  Else
+    Chunk_GetBlock~%% = C.Blocks(X, Y, Z)
+  End If
 End Function

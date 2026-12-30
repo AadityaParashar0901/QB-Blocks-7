@@ -1,10 +1,13 @@
-Const LodRenderData_ArraySize = 8192
+Const LodRenderData_ArraySize = 16384
 Type LodChunk
   As _Unsigned _Byte State, Level
   As Long CX, CZ, PX, PZ
+  As Single Time
 
-  As Single HeightMap(0 To 31, 0 To 31)
-  As Single BiomeMap(0 To 31, 0 To 31)
+  As _Unsigned _Byte MinHeight, MaxHeight
+
+  As Single HeightMap(-16 To 31, -16 To 31)
+  As Single BiomeMap(-16 To 31, -16 To 31)
 
   As Vec3Byte ColorArray(0 To LodRenderData_ArraySize)
   As Vec2Float TextureArray(0 To LodRenderData_ArraySize)

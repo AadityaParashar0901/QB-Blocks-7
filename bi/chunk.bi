@@ -1,9 +1,10 @@
-Const RenderData_ArraySize = 4096
+Const RenderData_ArraySize = 16384
 Const Blocks_TotalTypes = 2
 Type Chunk
   As _Unsigned _Byte State
   As Long CX, CZ ' chunk position
   As Long PX, PZ ' block position
+  As Single Time
 
   As Single BiomeMap(0 To 15, 0 To 15)
   As Single HeightMap(0 To 15, 0 To 15)
