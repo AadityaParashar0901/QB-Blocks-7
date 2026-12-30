@@ -85,6 +85,11 @@ Sub LodChunk_Load (CX As Long, CZ As Long, Level As _Unsigned _Byte) Static
 
   ST! = Timer(0.01)
   LodChunkId = LodChunk_Id(CX, CZ)
+  If LodChunks(LodChunkId).MemorySet Then
+    _MemFree LodChunks(LodChunkId).ColorArray
+    _MemFree LodChunks(LodChunkId).VertexArray
+    _MemFree LodChunks(LodChunkId).TextureArray
+  End If
   LodChunks(LodChunkId) = EmptyLodChunk
   LodChunks(LodChunkId).CX = CX: LodChunks(LodChunkId).CZ = CZ
   LodChunks(LodChunkId).PX = CX * 16: LodChunks(LodChunkId).PZ = CZ * 16
@@ -131,6 +136,10 @@ Sub LodChunk_Load_Render (C As LodChunk, Level As _Unsigned _Byte) Static
   Static As _Unsigned Integer Texture
   Static As Single TextureCoordMultiplier: TextureCoordMultiplier = 1 / (_Ceil(Sqr(UBound(Assets_Textures))))
 
+  Static As Vec3Int tmpVertexArray(0 To LodRenderData_ArraySize)
+  Static As Vec2Float tmpTextureArray(0 To LodRenderData_ArraySize)
+  Static As Vec3Byte tmpColorArray(0 To LodRenderData_ArraySize)
+
   Static As _Unsigned _Byte Visibility
   Static As _Unsigned _Bit dX, d_X, dZ, d_Z, d, yTop
 
@@ -170,18 +179,25 @@ Sub LodChunk_Load_Render (C As LodChunk, Level As _Unsigned _Byte) Static
             Texture = Assets_Blocks(Block).Faces(Face)
             If Texture = 0 Then CubeId = CubeId + 3: _Continue
           End If
-          C.VertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X * LodStep
-          C.VertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y
-          C.VertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z * LodStep
-          C.TextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
-          C.TextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
-          C.ColorArray(VertexId).X = Light * 15
-          C.ColorArray(VertexId).Y = Light * 15
-          C.ColorArray(VertexId).Z = Light * 15
+          If VertexId > UBound(tmpVertexArray, 1) Then LogError "Too many vertices!": Exit For
+          tmpVertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X * LodStep
+          tmpVertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y
+          tmpVertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z * LodStep
+          tmpTextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
+          tmpTextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
+          tmpColorArray(VertexId).X = Light * 15
+          tmpColorArray(VertexId).Y = Light * 15
+          tmpColorArray(VertexId).Z = Light * 15
           VertexId = VertexId + 1
         Next CubeId
       Next Y
   Next Z, X
+  If VertexId > 0 Then
+    C.ColorArray = _MemNew(Len(tmpColorArray(0)) * VertexId): Memory_Copy _Offset(tmpColorArray()), C.ColorArray
+    C.VertexArray = _MemNew(Len(tmpVertexArray(0)) * VertexId): Memory_Copy _Offset(tmpVertexArray()), C.VertexArray
+    C.TextureArray = _MemNew(Len(tmpTextureArray(0)) * VertexId): Memory_Copy _Offset(tmpTextureArray()), C.TextureArray
+    C.MemorySet = 1
+  End If
   C.Vertices = VertexId
   C.State = LODCHUNK_STATE_READY
 End Sub

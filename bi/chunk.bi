@@ -1,4 +1,4 @@
-Const RenderData_ArraySize = 16384
+Const RenderData_ArraySize = 65536
 Const Blocks_TotalTypes = 2
 Type Chunk
   As _Unsigned _Byte State
@@ -16,10 +16,11 @@ Type Chunk
   As _Unsigned _Byte Visibility(0 To 255) ' layer visibility data
   As _Unsigned _Byte MinHeight, MaxHeight
 
-  As Vec3Byte ColorArray(0 To RenderData_ArraySize, 1 To Blocks_TotalTypes)
-  As Vec2Float TextureArray(0 To RenderData_ArraySize, 1 To Blocks_TotalTypes)
-  As Vec3Int VertexArray(0 To RenderData_ArraySize, 1 To Blocks_TotalTypes)
+  As _Mem ColorArray(1 To Blocks_TotalTypes)
+  As _Mem TextureArray(1 To Blocks_TotalTypes)
+  As _Mem VertexArray(1 To Blocks_TotalTypes)
   As _Unsigned Long Vertices(1 To Blocks_TotalTypes)
+  As _Unsigned _Byte MemorySet(1 To Blocks_TotalTypes)
 End Type
 
 Const CHUNK_STATE_EMPTY = 0

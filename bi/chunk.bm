@@ -95,6 +95,13 @@ Sub Chunk_Load (CX As Long, CZ As Long) Static
   End If
   Select Case Chunks(ChunkId).State
     Case CHUNK_STATE_EMPTY
+      For I = 1 To Blocks_TotalTypes
+        If Chunks(ChunkId).MemorySet(I) Then
+          _MemFree Chunks(ChunkId).VertexArray(I)
+          _MemFree Chunks(ChunkId).TextureArray(I)
+          _MemFree Chunks(ChunkId).ColorArray(I)
+        End If
+      Next I
       Chunks(ChunkId) = EmptyChunk
       Chunks(ChunkId).CX = CX: Chunks(ChunkId).CZ = CZ
       Chunks(ChunkId).PX = CX * 16: Chunks(ChunkId).PZ = CZ * 16
@@ -208,10 +215,15 @@ Sub Chunk_Load_Render (C As Chunk) Static
   Static As _Unsigned _Byte bX, b_X, bY, b_Y, bZ, b_Z, CubeId
   Static As _Unsigned Integer Texture
   Static As Single TextureCoordMultiplier: TextureCoordMultiplier = 1 / (_Ceil(Sqr(UBound(Assets_Textures))))
+
   Static As _Unsigned _Integer64 NeighbourBlockData
   Static As _Unsigned Long Queue_Blocks(1 To Blocks_TotalTypes, 0 To RenderData_ArraySize), TotalBlocksCounted
   Static As _Unsigned _Integer64 Queue_NeighbourBlocks(1 To Blocks_TotalTypes, 0 To RenderData_ArraySize)
   Static As _Unsigned Integer Queue_Blocks_Size(1 To Blocks_TotalTypes)
+
+  Static As Vec3Int tmpVertexArray(0 To RenderData_ArraySize)
+  Static As Vec2Float tmpTextureArray(0 To RenderData_ArraySize)
+  Static As Vec3Byte tmpColorArray(0 To RenderData_ArraySize)
 
   For I = 1 To Blocks_TotalTypes
     Queue_Blocks_Size(I) = 0
@@ -274,24 +286,36 @@ Sub Chunk_Load_Render (C As Chunk) Static
           Texture = Assets_Blocks(Block).Faces(Face)
           If (Visibility And _ShL(1, Face)) _OrElse Texture = 0 _OrElse (Assets_Blocks(Block).Omit _AndAlso Block = (_ShR(Queue_NeighbourBlocks(I, BlockId), _ShL(Face, 3)) And 255)) Then CubeId = CubeId + 3: _Continue
         End If
-        If VertexId > UBound(C.VertexArray, 1) Then LogError "Too many vertices!": _Continue
-        C.VertexArray(VertexId, I).X = C.PX + X + CubeVertex(CubeId).X
-        C.VertexArray(VertexId, I).Y = Y + CubeVertex(CubeId).Y
-        C.VertexArray(VertexId, I).Z = C.PZ + Z + CubeVertex(CubeId).Z
-        C.TextureArray(VertexId, I).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
-        C.TextureArray(VertexId, I).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
+        If VertexId > UBound(tmpVertexArray, 1) Then LogError "Too many vertices!": Exit For
+        tmpVertexArray(VertexId).X = C.PX + X + CubeVertex(CubeId).X
+        tmpVertexArray(VertexId).Y = Y + CubeVertex(CubeId).Y
+        tmpVertexArray(VertexId).Z = C.PZ + Z + CubeVertex(CubeId).Z
+        tmpTextureArray(VertexId).X = Assets_Textures(Texture).X + CubeTexture(CubeId).X * TextureCoordMultiplier
+        tmpTextureArray(VertexId).Y = Assets_Textures(Texture).Y + CubeTexture(CubeId).Y * TextureCoordMultiplier
         aoLight = AmbientOcclusion(C, X, Y, Z, CubeId, 15 - Light)
-        C.ColorArray(VertexId, I).X = aoLight
-        C.ColorArray(VertexId, I).Y = aoLight
-        C.ColorArray(VertexId, I).Z = aoLight
+        tmpColorArray(VertexId).X = aoLight
+        tmpColorArray(VertexId).Y = aoLight
+        tmpColorArray(VertexId).Z = aoLight
         VertexId = VertexId + 1
       Next CubeId
     Next BlockId
+    If VertexId > 0 Then
+      C.ColorArray(I) = _MemNew(Len(tmpColorArray(0)) * VertexId): Memory_Copy _Offset(tmpColorArray()), C.ColorArray(I)
+      C.VertexArray(I) = _MemNew(Len(tmpVertexArray(0)) * VertexId): Memory_Copy _Offset(tmpVertexArray()), C.VertexArray(I)
+      C.TextureArray(I) = _MemNew(Len(tmpTextureArray(0)) * VertexId): Memory_Copy _Offset(tmpTextureArray()), C.TextureArray(I)
+      C.MemorySet(I) = 1
+    End If
     C.Vertices(I) = VertexId
   Next I
 
   C.State = CHUNK_STATE_READY
   If TotalBlocksCounted = 0 Then LogWarn "Block Data is empty for Chunk(" + _ToStr$(C.CX) + ", " + _ToStr$(C.CZ) + ")"
+End Sub
+Sub Memory_Copy (Source As _Offset, Destination As _Mem) Static
+  Static As _Mem S
+  S = _Mem(Source, Destination.Size)
+  _MemCopy S, S.Offset, S.Size To Destination, Destination.Offset
+  _MemFree S
 End Sub
 Function AmbientOcclusion~%% (C As Chunk, X As _Unsigned _Byte, Y As Integer, Z As _Unsigned _Byte, vertexIndex As _Byte, CurrentLight As _Unsigned _Byte) Static
   Static As _Byte dX, dY, dZ

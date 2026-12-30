@@ -1,4 +1,4 @@
-Const LodRenderData_ArraySize = 4096
+Const LodRenderData_ArraySize = 65536
 Type LodChunk
   As _Unsigned _Byte State, Level
   As Long CX, CZ, PX, PZ
@@ -9,10 +9,11 @@ Type LodChunk
   As Single HeightMap(-16 To 31, -16 To 31)
   As Single BiomeMap(-16 To 31, -16 To 31)
 
-  As Vec3Byte ColorArray(0 To LodRenderData_ArraySize)
-  As Vec2Float TextureArray(0 To LodRenderData_ArraySize)
-  As Vec3Int VertexArray(0 To LodRenderData_ArraySize)
+  As _Mem ColorArray
+  As _Mem TextureArray
+  As _Mem VertexArray
   As _Unsigned Long Vertices
+  As _Unsigned _Byte MemorySet
 End Type
 
 Const LODCHUNK_STATE_EMPTY = 0

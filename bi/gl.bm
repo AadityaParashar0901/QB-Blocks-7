@@ -95,17 +95,17 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
 
         If (ChunksStart.X <= X _AndAlso X <= ChunksEnd.X _AndAlso ChunksStart.Z <= Z _AndAlso Z <= ChunksEnd.Z) _AndAlso Chunks(ChunkId).State = CHUNK_STATE_READY Then
           If Frustum_AABB(Chunks(ChunkId).PX, Chunks(ChunkId).MinHeight, Chunks(ChunkId).PZ, Chunks(ChunkId).PX + 16, Chunks(ChunkId).MaxHeight, Chunks(ChunkId).PZ + 16, Planes()) = 0 Then _Continue
-          _glVertexPointer 3, _GL_SHORT, 0, _Offset(Chunks(ChunkId).VertexArray(0, I))
-          _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(Chunks(ChunkId).TextureArray(0, I))
-          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(Chunks(ChunkId).ColorArray(0, I))
+          _glVertexPointer 3, _GL_SHORT, 0, Chunks(ChunkId).VertexArray(I).Offset
+          _glTexCoordPointer 2, _GL_FLOAT, 0, Chunks(ChunkId).TextureArray(I).Offset
+          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, Chunks(ChunkId).ColorArray(I).Offset
           _glDrawArrays _GL_QUADS, 0, Chunks(ChunkId).Vertices(I)
           ChunksCount = ChunksCount + _IIf(I = 1, Sgn(Chunks(ChunkId).Vertices(I)), 0)
           QuadsCount = QuadsCount + _ShR(Chunks(ChunkId).Vertices(I), 2)
         ElseIf I = 1 _AndAlso LodChunks(LodChunkId).State = LODCHUNK_STATE_READY Then
           If Frustum_AABB(LodChunks(LodChunkId).PX, LodChunks(LodChunkId).MinHeight, LodChunks(LodChunkId).PZ, LodChunks(LodChunkId).PX + 16, LodChunks(LodChunkId).MaxHeight, LodChunks(LodChunkId).PZ + 16, Planes()) = 0 Then _Continue
-          _glVertexPointer 3, _GL_SHORT, 0, _Offset(LodChunks(LodChunkId).VertexArray(0))
-          _glTexCoordPointer 2, _GL_FLOAT, 0, _Offset(LodChunks(LodChunkId).TextureArray(0))
-          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, _Offset(LodChunks(LodChunkId).ColorArray(0))
+          _glVertexPointer 3, _GL_SHORT, 0, LodChunks(LodChunkId).VertexArray.Offset
+          _glTexCoordPointer 2, _GL_FLOAT, 0, LodChunks(LodChunkId).TextureArray.Offset
+          _glColorPointer 3, _GL_UNSIGNED_BYTE, 0, LodChunks(LodChunkId).ColorArray.Offset
           _glDrawArrays _GL_QUADS, 0, LodChunks(LodChunkId).Vertices
           LodChunksCount = LodChunksCount + Sgn(LodChunks(LodChunkId).Vertices)
           LodQuadsCount = LodQuadsCount + _ShR(LodChunks(LodChunkId).Vertices, 2)
