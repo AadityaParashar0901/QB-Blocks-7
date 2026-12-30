@@ -9,6 +9,7 @@ Type Chunk
   As Single BiomeMap(0 To 15, 0 To 15)
   As Single HeightMap(0 To 15, 0 To 15)
   As Single FeatureMap(0 To 15, 0 To 15)
+  As Single FeatureMap2(0 To 15, 0 To 15)
 
   As _Unsigned _Byte Blocks(0 To 15, 0 To 255, 0 To 15) ' block data
   As _Unsigned _Byte DirtyBlocks(0 To 15, 0 To 255, 0 To 15) ' pending block data

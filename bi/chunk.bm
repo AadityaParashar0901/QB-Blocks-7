@@ -98,9 +98,6 @@ Sub Chunk_Load (CX As Long, CZ As Long) Static
       Chunks(ChunkId) = EmptyChunk
       Chunks(ChunkId).CX = CX: Chunks(ChunkId).CZ = CZ
       Chunks(ChunkId).PX = CX * 16: Chunks(ChunkId).PZ = CZ * 16
-      For Y = 0 To 255
-        Chunks(ChunkId).Visibility(Y) = 0
-      Next Y
       Chunk_Load_Biome Chunks(ChunkId)
     Case CHUNK_STATE_BIOME
       Chunk_Load_Blocks Chunks(ChunkId)
@@ -114,7 +111,6 @@ Sub Chunk_Load (CX As Long, CZ As Long) Static
   Chunks(ChunkId).Time = Chunks(ChunkId).Time + Timer(0.01) - ST!
 End Sub
 Sub Chunk_Load_Biome (C As Chunk) Static
-  Memory_Clear _Offset(C.BiomeMap()), Len(C.BiomeMap)
   PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 7, 1024
   C.State = CHUNK_STATE_BIOME
 End Sub
@@ -122,7 +118,6 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
   Static As Single H, I
   Static As _Unsigned _Byte iH, cH, SurfaceBlock, Block
 
-  Memory_Clear _Offset(C.HeightMap()), Len(C.HeightMap())
   For I = 0 To 0
     PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 1024
   Next I
@@ -180,24 +175,32 @@ Sub Chunk_Load_Features (C As Chunk) Static
   Static As _Unsigned _Byte H, X, Y, Z
   Static As Single F
 
-  Memory_Clear _Offset(C.FeatureMap()), Len(C.FeatureMap())
   PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 3, 64
-  PerlinFractal2DCache C.FeatureMap(), 100 + C.PX, 100 + C.PZ, 3, 64
+  PerlinFractal2DCache C.FeatureMap2(), -10 - C.PX, -10 - C.PZ, 3, 64
 
   If Chunk_Get(C.CX + 1, C.CZ) _AndAlso Chunk_Get(C.CX - 1, C.CZ) _AndAlso Chunk_Get(C.CX, C.CZ + 1) _AndAlso Chunk_Get(C.CX, C.CZ - 1) Then Else Exit Sub
   For X = 0 To 15: For Z = 0 To 15
-      F = C.FeatureMap(X, Z)
-      If F < 0.35 _OrElse F > 0.36 Then _Continue
+      F = Int(C.FeatureMap(X, Z) * 100)
+      If F <> 101 Then _Continue
       H = C.HeightMap(X, Z)
       Block = Assets_Blocks_Get("oak_log")
-      For Y = H To _Min(H + 4, 255)
+      For Y = H To _Min(H + 3, 255)
         C.Blocks(X, Y, Z) = Block
         C.Visibility(Y) = C.Visibility(Y) Or 4
       Next Y
-      C.Blocks(X, Y, Z) = Assets_Blocks_Get("oak_leaves")
+      For Y = H + 3 To _Min(H + 4, 255)
+        For dX = -1 To 1: For dZ = -1 To 1
+          Chunk_SetBlock C.CX, C.CZ, X + dX, Y, Z + dZ, Assets_Blocks_Get("oak_leaves")
+        Next dZ, dX
+      Next Y
       C.Visibility(Y) = C.Visibility(Y) Or 2
   Next Z, X
   C.State = CHUNK_STATE_FEATURES
+End Sub
+Sub Chunk_SetBlock (CX As Long, CZ As Long, X As _Byte, Y As _Unsigned _Byte, Z As _Byte, Block As _Unsigned _Byte) Static
+  ChunkId = Chunk_Id(CX + Int(X / 16), CZ + Int(Z / 16))
+  Chunks(ChunkId).Blocks(X And 15, Y, Z And 15) = Block
+  Chunks(ChunkId).Visibility(Y) = Chunks(ChunkId).Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
 End Sub
 Sub Chunk_Load_Render (C As Chunk) Static
   Static As _Unsigned Long VertexId

@@ -21,7 +21,7 @@ Const LogLevel = 1
 '$Include:'bi/player.bi'
 
 Dim Shared As FpsType MainFps, GraphicsFps
-T = MainScreen(1600, 900)
+T = MainScreen(640, 480)
 _GLRender _BEHIND
 
 Assets_Load "assets/assets.list"
