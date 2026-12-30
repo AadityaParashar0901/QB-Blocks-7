@@ -1,0 +1,74 @@
+Sub Frustum_CalculatePlanes (Planes() As Single) Static
+  Static As Single ModelView(0 To 15)
+  Static As Single Projection(0 To 15)
+  Static As Single Clip(0 To 15)
+  Static As Single A, B, C, D, Length
+  Static As _Unsigned _Byte I, J, K
+  _glGetFloatv _GL_MODELVIEW_MATRIX, _Offset(ModelView(0))
+  _glGetFloatv _GL_PROJECTION_MATRIX, _Offset(Projection(0))
+
+  For I = 0 To 3
+    For J = 0 To 3
+      Clip(I * 4 + J) = 0
+      For K = 0 To 3
+        Clip(I * 4 + J) = Clip(I * 4 + J) + Projection(K * 4 + J) * ModelView(I * 4 + K)
+      Next K
+    Next J
+  Next I
+  For I = 0 To 5
+    Select Case I
+      Case 0 ' Left
+        A = Clip(3) + Clip(0)
+        B = Clip(7) + Clip(4)
+        C = Clip(11) + Clip(8)
+        D = Clip(15) + Clip(12)
+      Case 1 ' Right
+        A = Clip(3) - Clip(0)
+        B = Clip(7) - Clip(4)
+        C = Clip(11) - Clip(8)
+        D = Clip(15) - Clip(12)
+      Case 2 ' Bottom
+        A = Clip(3) + Clip(1)
+        B = Clip(7) + Clip(5)
+        C = Clip(11) + Clip(9)
+        D = Clip(15) + Clip(13)
+      Case 3 ' Top
+        A = Clip(3) - Clip(1)
+        B = Clip(7) - Clip(5)
+        C = Clip(11) - Clip(9)
+        D = Clip(15) - Clip(13)
+      Case 4 ' Near
+        A = Clip(3) + Clip(2)
+        B = Clip(7) + Clip(6)
+        C = Clip(11) + Clip(10)
+        D = Clip(15) + Clip(14)
+      Case 5 ' Far
+        A = Clip(3) - Clip(2)
+        B = Clip(7) - Clip(6)
+        C = Clip(11) - Clip(10)
+        D = Clip(15) - Clip(14)
+    End Select
+    Length = Sqr(A * A + B * B + C * C)
+
+    Planes(I, 0) = A / Length
+    Planes(I, 1) = B / Length
+    Planes(I, 2) = C / Length
+    Planes(I, 3) = D / Length
+  Next I
+End Function
+Function Frustum_AABB% (MinX As Single, MinY As Single, MinZ As Single, MaxX As Single, MaxY As Single, MaxZ As Single, Planes() As Single) Static
+  Static As _Unsigned _Byte I
+  Static As Single X, Y, Z
+
+  For I = 0 To 5
+    X = _IIf(Planes(I, 0) >= 0, MaxX, MinX)
+    Y = _IIf(Planes(I, 1) >= 0, MaxY, MinY)
+    Z = _IIf(Planes(I, 2) >= 0, MaxZ, MinZ)
+
+    If Planes(I, 0) * X + Planes(I, 1) * Y + Planes(I, 2) * Z + Planes(I, 3) >= 0 Then _Continue
+    Frustum_AABB = 0
+    Exit Function
+  Next I
+
+  Frustum_AABB = -1
+End Function

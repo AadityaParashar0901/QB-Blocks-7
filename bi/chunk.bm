@@ -1,3 +1,11 @@
+Function Chunk_Id~& (X As Long, Z As Long) Static
+  Static As _Unsigned Long nX, nZ
+  Const tmpMultiplier = 2 * Chunks_MaxRenderDistance
+  nX = X - tmpMultiplier * Int(X / tmpMultiplier)
+  nZ = Z - tmpMultiplier * Int(Z / tmpMultiplier)
+  Chunk_Id = tmpMultiplier * nX + nZ
+End Function
+
 Sub Chunk () Static
   Static As _Unsigned Integer I, Load
   Static As _Unsigned _Byte FirstRun
@@ -11,26 +19,26 @@ Sub Chunk () Static
 
     X = FastCVL(D$8, 1): Z = FastCVL(D$8, 5)
     Chunk_Load X, Z
-    If Chunks(X, Z).State = CHUNK_STATE_READY Then
+    ChunkId = Chunk_Id(X, Z)
+    If Chunks(ChunkId).State = CHUNK_STATE_READY Then
       Queue_Delete ChunkQueue, I
     End If
   Next I
 End Sub
 Sub Chunk_Refresh (Force As _Unsigned _Byte) Static
-  Static As Vec3Long ChunksStart, ChunksEnd
   Static As Vec3Long tmpChunksStart, tmpChunksEnd
   Static As Long R, D, X, Z
   Static D$8
+  Static As Vec2Long ThisPlayer_oldChunk
 
-  If Force = 1 _AndAlso (ThisPlayer.oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer.oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
+  If Force = 1 _AndAlso (ThisPlayer_oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer_oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
   Force = 1
 
-  ThisPlayer.oldChunk = ThisPlayer.Chunk
-  ChunksStart.X = ThisPlayer.Chunk.X - Chunks_MaxRenderDistance
-  ChunksStart.Z = ThisPlayer.Chunk.Z - Chunks_MaxRenderDistance
-  ChunksEnd.X = ThisPlayer.Chunk.X + Chunks_MaxRenderDistance
-  ChunksEnd.Z = ThisPlayer.Chunk.Z + Chunks_MaxRenderDistance
-  ReDim _Retain Chunks(ChunksStart.X To ChunksEnd.X, ChunksStart.Z To ChunksEnd.Z) As Chunk
+  ThisPlayer_oldChunk = ThisPlayer.Chunk
+  ChunksStart.X = ThisPlayer.Chunk.X - Game.RenderDistance
+  ChunksStart.Z = ThisPlayer.Chunk.Z - Game.RenderDistance
+  ChunksEnd.X = ThisPlayer.Chunk.X + Game.RenderDistance
+  ChunksEnd.Z = ThisPlayer.Chunk.Z + Game.RenderDistance
   Queue_Clear ChunkQueue
 
   For R = 0 To Game.RenderDistance
@@ -49,7 +57,8 @@ Sub Chunk_Refresh (Force As _Unsigned _Byte) Static
       Select Case D And 1
         Case 0
           For X = tmpChunksStart.X + Sgn(D) To tmpChunksEnd.X
-            If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
+            ChunkId = Chunk_Id(X, Z)
+            If Chunks(ChunkId).CX = X _AndAlso Chunks(ChunkId).CZ = Z _AndAlso Chunks(ChunkId).State = CHUNK_STATE_READY Then _Continue
             FastMKL D$8, 1, X
             FastMKL D$8, 5, Z
             Queue_Push ChunkQueue, D$8
@@ -57,7 +66,8 @@ Sub Chunk_Refresh (Force As _Unsigned _Byte) Static
 
         Case 1
           For Z = tmpChunksStart.Z + Sgn(D) To tmpChunksEnd.Z
-            If Chunks(X, Z).State = CHUNK_STATE_READY Then _Continue
+            ChunkId = Chunk_Id(X, Z)
+            If Chunks(ChunkId).CX = X _AndAlso Chunks(ChunkId).CZ = Z _AndAlso Chunks(ChunkId).State = CHUNK_STATE_READY Then _Continue
             FastMKL D$8, 1, X
             FastMKL D$8, 5, Z
             Queue_Push ChunkQueue, D$8
@@ -74,25 +84,37 @@ Function Chunk_InMaxRenderDistance~` (X As Long, Z As Long) Static
 End Function
 
 Sub Chunk_Load (CX As Long, CZ As Long) Static
+  Static As _Unsigned Long ChunkId
   Static ST!
+  Static As Chunk EmptyChunk
+
   ST! = Timer(0.01)
-  Select Case Chunks(CX, CZ).State
+  ChunkId = Chunk_Id(CX, CZ)
+  If Chunks(ChunkId).CX <> CX _OrElse Chunks(ChunkId).CZ <> CZ Then
+    Chunks(ChunkId).State = CHUNK_STATE_EMPTY
+  End If
+  Select Case Chunks(ChunkId).State
     Case CHUNK_STATE_EMPTY
-      Chunks(CX, CZ).CX = CX: Chunks(CX, CZ).CZ = CZ
-      Chunks(CX, CZ).PX = CX * 16: Chunks(CX, CZ).PZ = CZ * 16
-      Chunk_Load_Biome Chunks(CX, CZ)
+      Chunks(ChunkId) = EmptyChunk
+      Chunks(ChunkId).CX = CX: Chunks(ChunkId).CZ = CZ
+      Chunks(ChunkId).PX = CX * 16: Chunks(ChunkId).PZ = CZ * 16
+      For Y = 0 To 255
+        Chunks(ChunkId).Visibility(Y) = 0
+      Next Y
+      Chunk_Load_Biome Chunks(ChunkId)
     Case CHUNK_STATE_BIOME
-      Chunk_Load_Blocks Chunks(CX, CZ)
+      Chunk_Load_Blocks Chunks(ChunkId)
     Case CHUNK_STATE_BLOCKS
-      Chunk_Load_Features Chunks(CX, CZ)
+      Chunk_Load_Features Chunks(ChunkId)
     Case CHUNK_STATE_FEATURES
-      Chunk_Load_Render Chunks(CX, CZ)
+      Chunk_Load_Render Chunks(ChunkId)
     Case CHUNK_STATE_READY
       Exit Sub
   End Select
-  Chunks(CX, CZ).Time = Chunks(CX, CZ).Time + Timer(0.01) - ST!
+  Chunks(ChunkId).Time = Chunks(ChunkId).Time + Timer(0.01) - ST!
 End Sub
 Sub Chunk_Load_Biome (C As Chunk) Static
+  Memory_Clear _Offset(C.BiomeMap()), Len(C.BiomeMap)
   PerlinFractal2DCache C.BiomeMap(), C.PX, C.PZ, 7, 1024
   C.State = CHUNK_STATE_BIOME
 End Sub
@@ -100,6 +122,7 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
   Static As Single H, I
   Static As _Unsigned _Byte iH, cH, SurfaceBlock, Block
 
+  Memory_Clear _Offset(C.HeightMap()), Len(C.HeightMap())
   For I = 0 To 0
     PerlinFractal2DCache C.HeightMap(), I * 10 + C.PX - 1, I * 10 + C.PZ - 1, 0, 1024
   Next I
@@ -124,9 +147,9 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
 
       For Y = 0 To WaterLevel - 1
         Select Case Y
-          Case Is > iH
+          Case Is > cH
             Block = Assets_Blocks_Get("water")
-          Case iH
+          Case cH
             Block = Assets_Blocks_Get("dirt")
           Case Else
             Block = Assets_Blocks_Get("stone")
@@ -157,11 +180,14 @@ Sub Chunk_Load_Features (C As Chunk) Static
   Static As _Unsigned _Byte H, X, Y, Z
   Static As Single F
 
-  PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 7, 64
-  PerlinFractal2DCache C.FeatureMap(), 100 + C.PX, 100 + C.PZ, 7, 16
+  Memory_Clear _Offset(C.FeatureMap()), Len(C.FeatureMap())
+  PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 3, 64
+  PerlinFractal2DCache C.FeatureMap(), 100 + C.PX, 100 + C.PZ, 3, 64
+
+  If Chunk_Get(C.CX + 1, C.CZ) _AndAlso Chunk_Get(C.CX - 1, C.CZ) _AndAlso Chunk_Get(C.CX, C.CZ + 1) _AndAlso Chunk_Get(C.CX, C.CZ - 1) Then Else Exit Sub
   For X = 0 To 15: For Z = 0 To 15
       F = C.FeatureMap(X, Z)
-      If F < 0.35 _OrElse F > 0.37 Then _Continue
+      If F < 0.35 _OrElse F > 0.36 Then _Continue
       H = C.HeightMap(X, Z)
       Block = Assets_Blocks_Get("oak_log")
       For Y = H To _Min(H + 4, 255)
@@ -186,12 +212,17 @@ Sub Chunk_Load_Render (C As Chunk) Static
 
   For I = 1 To Blocks_TotalTypes
     Queue_Blocks_Size(I) = 0
+    C.Vertices(I) = 0
   Next I
   TotalBlocksCounted = 0
+  C.MinHeight = 255
+  C.MaxHeight = 0
 
   For Y = 0 To 255
     V = C.Visibility(Y) Or _IIf(Y > 0, C.Visibility(Y - 1), 0) Or _IIf(Y < 255, C.Visibility(Y + 1), 0)
     If (V = 1) _OrElse (V = 4) Then _Continue
+    C.MinHeight = _Min(C.MinHeight, Y)
+    C.MaxHeight = _Max(C.MaxHeight, Y)
 
     For X = 0 To 15: For Z = 0 To 15
         Block = C.Blocks(X, Y, Z)
@@ -199,13 +230,11 @@ Sub Chunk_Load_Render (C As Chunk) Static
         If X > 0 And X < 15 And Z > 0 And Z < 15 Then
           bX = C.Blocks(X + 1, Y, Z): b_X = C.Blocks(X - 1, Y, Z)
           bZ = C.Blocks(X, Y, Z + 1): b_Z = C.Blocks(X, Y, Z - 1)
-        ElseIf Chunk_Get(C.CX + 1, C.CZ) And Chunk_Get(C.CX - 1, C.CZ) And Chunk_Get(C.CX, C.CZ + 1) And Chunk_Get(C.CX, C.CZ - 1) Then
-          bX = _IIf(X = 15, Chunks(C.CX + 1, C.CZ).Blocks(0, Y, Z), C.Blocks(X + 1, Y, Z))
-          b_X = _IIf(X = 0, Chunks(C.CX - 1, C.CZ).Blocks(15, Y, Z), C.Blocks(X - 1, Y, Z))
-          bZ = _IIf(Z = 15, Chunks(C.CX, C.CZ + 1).Blocks(X, Y, 0), C.Blocks(X, Y, Z + 1))
-          b_Z = _IIf(Z = 0, Chunks(C.CX, C.CZ - 1).Blocks(X, Y, 15), C.Blocks(X, Y, Z - 1))
         Else
-          Exit Sub
+          bX = _IIf(X = 15, Chunks(Chunk_Id(C.CX + 1, C.CZ)).Blocks(0, Y, Z), C.Blocks(X + 1, Y, Z))
+          b_X = _IIf(X = 0, Chunks(Chunk_Id(C.CX - 1, C.CZ)).Blocks(15, Y, Z), C.Blocks(X - 1, Y, Z))
+          bZ = _IIf(Z = 15, Chunks(Chunk_Id(C.CX, C.CZ + 1)).Blocks(X, Y, 0), C.Blocks(X, Y, Z + 1))
+          b_Z = _IIf(Z = 0, Chunks(Chunk_Id(C.CX, C.CZ - 1)).Blocks(X, Y, 15), C.Blocks(X, Y, Z - 1))
         End If
         bY = _IIf(Y < 255, C.Blocks(X, Y + 1, Z), 0): b_Y = _IIf(Y > 0, C.Blocks(X, Y - 1, Z), 0)
 
@@ -238,11 +267,11 @@ Sub Chunk_Load_Render (C As Chunk) Static
       For CubeId = 0 To 23
         If (CubeId And 3) = 0 Then
           Face = _ShR(CubeId, 2)
-          If Visibility And _ShL(1, Face) Then CubeId = CubeId + 3: _Continue
           Light = _IIf(Face >= 4, 11, _IIf(Face = 3, 7, _IIf(Face = 2, 15, 9)))
           Texture = Assets_Blocks(Block).Faces(Face)
-          If Texture = 0 _OrElse (Assets_Blocks(Block).Omit _AndAlso Block = (_ShR(Queue_NeighbourBlocks(I, BlockId), _ShL(Face, 3)) And 255)) Then CubeId = CubeId + 3: _Continue
+          If (Visibility And _ShL(1, Face)) _OrElse Texture = 0 _OrElse (Assets_Blocks(Block).Omit _AndAlso Block = (_ShR(Queue_NeighbourBlocks(I, BlockId), _ShL(Face, 3)) And 255)) Then CubeId = CubeId + 3: _Continue
         End If
+        If VertexId > UBound(C.VertexArray, 1) Then LogError "Too many vertices!": _Continue
         C.VertexArray(VertexId, I).X = C.PX + X + CubeVertex(CubeId).X
         C.VertexArray(VertexId, I).Y = Y + CubeVertex(CubeId).Y
         C.VertexArray(VertexId, I).Z = C.PZ + Z + CubeVertex(CubeId).Z
@@ -276,7 +305,7 @@ End Function
 Function Chunk_Get~%% (CX As Long, CZ As Long) Static
   Chunk_Get = 0
   If Chunk_InMaxRenderDistance(CX, CZ) = 0 Then Exit Sub
-  If Chunks(CX, CZ).State < CHUNK_STATE_BLOCKS Then
+  If Chunks(Chunk_Id(CX, CZ)).State < CHUNK_STATE_BLOCKS Then
     Chunk_Load CX, CZ
   End If
   Chunk_Get = 1
@@ -290,7 +319,7 @@ Function Chunk_GetBlock~%% (C As Chunk, X As _Byte, Y As Integer, Z As _Byte) St
   If Y < 0 Or Y > 255 Then
     Chunk_GetBlock~%% = 0
   ElseIf cX - C.CX Or cZ - C.CZ Then
-    Chunk_GetBlock~%% = Chunks(cX, cZ).Blocks(nX, Y, nZ)
+    Chunk_GetBlock~%% = Chunks(Chunk_Id(cX, cZ)).Blocks(nX, Y, nZ)
   Else
     Chunk_GetBlock~%% = C.Blocks(X, Y, Z)
   End If

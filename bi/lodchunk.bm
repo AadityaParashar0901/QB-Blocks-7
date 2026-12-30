@@ -1,8 +1,16 @@
+Function LodChunk_Id~& (X As Long, Z As Long) Static
+  Static As _Unsigned Long nX, nZ
+  Const tmpLodMultiplier = 2 * LodChunks_MaxLodDistance
+  nX = X - tmpLodMultiplier * Int(X / tmpLodMultiplier)
+  nZ = Z - tmpLodMultiplier * Int(Z / tmpLodMultiplier)
+  LodChunk_Id = tmpLodMultiplier * nX + nZ
+End Function
+
 Sub LodChunk () Static
   Static As _Unsigned Integer I, Load
   Static As _Unsigned _Byte FirstRun, Level
   Static As Long X, Z
-  Static D$8
+  Static D$9
 
   LodChunk_Refresh FirstRun
 
@@ -11,7 +19,7 @@ Sub LodChunk () Static
 
     X = FastCVL(D$9, 1): Z = FastCVL(D$9, 5): Level = _Clamp(0, Asc(D$9, 9), Lod_MaxLevel)
     LodChunk_Load X, Z, Level
-    If LodChunks(X, Z).State = LODCHUNK_STATE_READY Then
+    If LodChunks(LodChunk_Id(X, Z)).State = LODCHUNK_STATE_READY Then
       Queue_Delete LodChunkQueue, I
     End If
   Next I
@@ -19,21 +27,23 @@ End Sub
 Sub LodChunk_Refresh (Force As _Unsigned _Byte) Static
   Static As Vec3Long tmpChunksStart, tmpChunksEnd
   Static As Long R, D, X, Z
-  Static D$8
+  Static D$9
+  Static As Vec2Long ThisPlayer_oldChunk
 
-  If Force = 1 _AndAlso (ThisPlayer.oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer.oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
+  If Force = 1 _AndAlso (ThisPlayer_oldChunk.X = ThisPlayer.Chunk.X And ThisPlayer_oldChunk.Z = ThisPlayer.Chunk.Z) Then Exit Sub
   Force = 1
 
-  ThisPlayer.oldChunk = ThisPlayer.Chunk
-  tmpChunksStart.X = ThisPlayer.Chunk.X - Game.LodDistance: tmpChunksStart.Z = ThisPlayer.Chunk.Z - Game.LodDistance
-  tmpChunksEnd.X = ThisPlayer.Chunk.X + Game.LodDistance: tmpChunksEnd.Z = ThisPlayer.Chunk.Z + Game.LodDistance
-  ReDim _Retain LodChunks(tmpChunksStart.X To tmpChunksEnd.X, tmpChunksStart.Z To tmpChunksEnd.Z) As LodChunk
+  ThisPlayer_oldChunk = ThisPlayer.Chunk
+  LodChunksStart.X = ThisPlayer.Chunk.X - Game.LodDistance
+  LodChunksStart.Z = ThisPlayer.Chunk.Z - Game.LodDistance
+  LodChunksEnd.X = ThisPlayer.Chunk.X + Game.LodDistance
+  LodChunksEnd.Z = ThisPlayer.Chunk.Z + Game.LodDistance
   Queue_Clear LodChunkQueue
 
   For R = 0 To Game.LodDistance
     tmpChunksStart.X = ThisPlayer.Chunk.X - R: tmpChunksStart.Z = ThisPlayer.Chunk.Z - R
     tmpChunksEnd.X = ThisPlayer.Chunk.X + R: tmpChunksEnd.Z = ThisPlayer.Chunk.Z + R
-    Level = _ShR(R, 3)
+    Level = _ShR(R, 4)
     For D = 0 To 3
       Select Case D
         Case 0: Z = tmpChunksStart.Z
@@ -45,8 +55,8 @@ Sub LodChunk_Refresh (Force As _Unsigned _Byte) Static
       Select Case D And 1
         Case 0
           For X = tmpChunksStart.X + Sgn(D) To tmpChunksEnd.X
-            If LBound(LodChunks, 1) > X _OrElse X > UBound(LodChunks, 1) _OrElse LBound(LodChunks, 2) > Z _OrElse Z > UBound(LodChunks, 2) Then _Continue
-            If LodChunks(X, Z).State = LODCHUNK_STATE_READY _AndAlso LodChunks(X, Z).Level = Level Then _Continue
+            LodChunkId = LodChunk_Id(X, Z)
+            If LodChunks(LodChunkId).CX = X _AndAlso LodChunks(LodChunkId).CZ = Z _AndAlso LodChunks(LodChunkId).State = LODCHUNK_STATE_READY _AndAlso LodChunks(LodChunkId).Level = Level Then _Continue
 
             FastMKL D$9, 1, X
             FastMKL D$9, 5, Z
@@ -56,8 +66,8 @@ Sub LodChunk_Refresh (Force As _Unsigned _Byte) Static
 
         Case 1
           For Z = tmpChunksStart.Z + Sgn(D) To tmpChunksEnd.Z
-            If LBound(LodChunks, 1) > X _OrElse X > UBound(LodChunks, 1) _OrElse LBound(LodChunks, 2) > Z _OrElse Z > UBound(LodChunks, 2) Then _Continue
-            If LodChunks(X, Z).State = LODCHUNK_STATE_READY _AndAlso LodChunks(X, Z).Level = Level Then _Continue
+            LodChunkId = LodChunk_Id(X, Z)
+            If LodChunks(LodChunkId).CX = X _AndAlso LodChunks(LodChunkId).CZ = Z _AndAlso LodChunks(LodChunkId).State = LODCHUNK_STATE_READY _AndAlso LodChunks(LodChunkId).Level = Level Then _Continue
 
             FastMKL D$9, 1, X
             FastMKL D$9, 5, Z
@@ -69,17 +79,20 @@ Sub LodChunk_Refresh (Force As _Unsigned _Byte) Static
   Next R
 End Sub
 Sub LodChunk_Load (CX As Long, CZ As Long, Level As _Unsigned _Byte) Static
+  Static As _Unsigned Long LodChunkId
   Static ST!
   Static As LodChunk EmptyLodChunk
+
   ST! = Timer(0.01)
-  LodChunks(CX, CZ) = EmptyLodChunk
-  LodChunks(CX, CZ).CX = CX: LodChunks(CX, CZ).CZ = CZ
-  LodChunks(CX, CZ).PX = CX * 16: LodChunks(CX, CZ).PZ = CZ * 16
-  LodChunks(CX, CZ).Level = Level
-  LodChunk_Load_BiomeMap LodChunks(CX, CZ)
-  LodChunk_Load_HeightMap LodChunks(CX, CZ)
-  LodChunk_Load_Render LodChunks(CX, CZ), Level
-  LodChunks(CX, CZ).Time = Timer(0.01) - ST!
+  LodChunkId = LodChunk_Id(CX, CZ)
+  LodChunks(LodChunkId) = EmptyLodChunk
+  LodChunks(LodChunkId).CX = CX: LodChunks(LodChunkId).CZ = CZ
+  LodChunks(LodChunkId).PX = CX * 16: LodChunks(LodChunkId).PZ = CZ * 16
+  LodChunks(LodChunkId).Level = Level
+  LodChunk_Load_BiomeMap LodChunks(LodChunkId)
+  LodChunk_Load_HeightMap LodChunks(LodChunkId)
+  LodChunk_Load_Render LodChunks(LodChunkId), Level
+  LodChunks(LodChunkId).Time = Timer(0.01) - ST!
 End Sub
 Sub LodChunk_Load_BiomeMap (C As LodChunk) Static
   C.PX = C.PX - 16: C.PZ = C.PZ - 16
@@ -122,14 +135,15 @@ Sub LodChunk_Load_Render (C As LodChunk, Level As _Unsigned _Byte) Static
   Static As _Unsigned _Bit dX, d_X, dZ, d_Z, d, yTop
 
   VertexId = 0
+  C.Vertices = 0
   Static As _Unsigned _Byte LodStep: LodStep = _ShL(1, Level)
   For X = 0 To 15 Step LodStep: For Z = 0 To 15 Step LodStep
       H = C.HeightMap(X, Z)
       If H >= WaterLevel Then
-        dX = H <= C.HeightMap(X + LodStep, Z)
-        d_X = H <= C.HeightMap(X - LodStep, Z)
-        dZ = H <= C.HeightMap(X, Z + LodStep)
-        d_Z = H <= C.HeightMap(X, Z - LodStep)
+        dX = H - C.HeightMap(X + LodStep, Z)
+        d_X = H - C.HeightMap(X - LodStep, Z)
+        dZ = H - C.HeightMap(X, Z + LodStep)
+        d_Z = H - C.HeightMap(X, Z - LodStep)
         d = _Max(_Max(dX, d_X), _Max(dZ, d_Z))
         Select Case Int(C.BiomeMap(X, Z))
           Case 0: SurfaceBlock = Assets_Blocks_Get("sand")

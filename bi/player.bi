@@ -3,7 +3,7 @@ Type Player
   As Long Id, ClientId ' store the player id, network id
   As Vec3Float Position
   As Vec2Float Angle
-  As Vec2Long Chunk, oldChunk
+  As Vec2Long Chunk
 End Type
 
 Dim Shared As Player ThisPlayer

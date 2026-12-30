@@ -5,7 +5,7 @@ DefLng A-Z
 Randomize Timer
 $ErrorLocation:On
 
-Const LogLevel = 0
+Const LogLevel = 1
 
 '$Include:'bi/fps.bi'
 '$Include:'bi/vector.bi'
@@ -49,6 +49,12 @@ System
 
 '$Include:'lib/fps.bm'
 $Checking:Off
+Sub Memory_Clear (Offset As _Offset, Size As _Unsigned Long) Static
+  Static As _Mem M
+  M = _Mem(Offset, Size)
+  _MemFill M, M.Offset, M.Size, 0 As _Unsigned _Byte
+  _MemFree M
+End Sub
 '$Include:'bi/vector.bm'
 '$Include:'lib/queue.bm'
 '$Include:'lib/hashtable.bm'
