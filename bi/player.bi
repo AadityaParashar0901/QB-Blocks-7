@@ -7,5 +7,7 @@ Type Player
 End Type
 
 Dim Shared As Player ThisPlayer
+ThisPlayer.Position.X = 0.5
 ThisPlayer.Position.Y = 320
+ThisPlayer.Position.Z = 0.5
 ThisPlayer.Angle.Y = 90

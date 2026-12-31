@@ -49,12 +49,7 @@ System
 
 '$Include:'lib/fps.bm'
 $Checking:Off
-Sub Memory_Clear (Offset As _Offset, Size As _Unsigned Long) Static
-  Static As _Mem M
-  M = _Mem(Offset, Size)
-  _MemFill M, M.Offset, M.Size, 0 As _Unsigned _Byte
-  _MemFree M
-End Sub
+'$Include:'lib/memory.bm'
 '$Include:'bi/vector.bm'
 '$Include:'lib/queue.bm'
 '$Include:'lib/hashtable.bm'

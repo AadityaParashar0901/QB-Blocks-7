@@ -1,0 +1,12 @@
+Sub Memory_Clear (Offset As _Offset, Size As _Unsigned Long) Static
+  Static As _Mem M
+  M = _Mem(Offset, Size)
+  _MemFill M, M.Offset, M.Size, 0 As _Unsigned _Byte
+  _MemFree M
+End Sub
+Sub Memory_Copy (Source As _Offset, Destination As _Mem) Static
+  Static As _Mem S
+  S = _Mem(Source, Destination.Size)
+  _MemCopy S, S.Offset, S.Size To Destination, Destination.Offset
+  _MemFree S
+End Sub

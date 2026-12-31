@@ -149,10 +149,10 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
 
       For Y = 0 To WaterLevel - 1
         Select Case Y
-          Case Is > cH
+          Case Is >= cH
             Block = Assets_Blocks_Get("water")
-          Case cH
-            Block = Assets_Blocks_Get("dirt")
+          Case cH - 1
+            Block = _IIf(cH = WaterLevel - 1, Assets_Blocks_Get("grass"), Assets_Blocks_Get("dirt"))
           Case Else
             Block = Assets_Blocks_Get("stone")
         End Select
@@ -180,7 +180,7 @@ Sub Chunk_Load_Blocks (C As Chunk) Static
 End Sub
 Sub Chunk_Load_Features (C As Chunk) Static
   Static As _Unsigned _Byte H, X, Y, Z
-  Static As Single F
+  Static As Integer F
 
   PerlinFractal2DCache C.FeatureMap(), 10 + C.PX, 10 + C.PZ, 3, 64
   PerlinFractal2DCache C.FeatureMap2(), -10 - C.PX, -10 - C.PZ, 3, 64
@@ -188,7 +188,7 @@ Sub Chunk_Load_Features (C As Chunk) Static
   If Chunk_Get(C.CX + 1, C.CZ) _AndAlso Chunk_Get(C.CX - 1, C.CZ) _AndAlso Chunk_Get(C.CX, C.CZ + 1) _AndAlso Chunk_Get(C.CX, C.CZ - 1) Then Else Exit Sub
   For X = 0 To 15: For Z = 0 To 15
       F = Int(C.FeatureMap(X, Z) * 100)
-      If F <> 101 Then _Continue
+      If F <> 65 Then _Continue
       H = C.HeightMap(X, Z)
       Block = Assets_Blocks_Get("oak_log")
       For Y = H To _Min(H + 3, 255)
@@ -197,17 +197,13 @@ Sub Chunk_Load_Features (C As Chunk) Static
       Next Y
       For Y = H + 3 To _Min(H + 4, 255)
         For dX = -1 To 1: For dZ = -1 To 1
+          If dX = 0 _AndAlso dZ = 0 _AndAlso Y = H + 3 Then _Continue
           Chunk_SetBlock C.CX, C.CZ, X + dX, Y, Z + dZ, Assets_Blocks_Get("oak_leaves")
         Next dZ, dX
       Next Y
       C.Visibility(Y) = C.Visibility(Y) Or 2
   Next Z, X
   C.State = CHUNK_STATE_FEATURES
-End Sub
-Sub Chunk_SetBlock (CX As Long, CZ As Long, X As _Byte, Y As _Unsigned _Byte, Z As _Byte, Block As _Unsigned _Byte) Static
-  ChunkId = Chunk_Id(CX + Int(X / 16), CZ + Int(Z / 16))
-  Chunks(ChunkId).Blocks(X And 15, Y, Z And 15) = Block
-  Chunks(ChunkId).Visibility(Y) = Chunks(ChunkId).Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
 End Sub
 Sub Chunk_Load_Render (C As Chunk) Static
   Static As _Unsigned Long VertexId
@@ -311,12 +307,6 @@ Sub Chunk_Load_Render (C As Chunk) Static
   C.State = CHUNK_STATE_READY
   If TotalBlocksCounted = 0 Then LogWarn "Block Data is empty for Chunk(" + _ToStr$(C.CX) + ", " + _ToStr$(C.CZ) + ")"
 End Sub
-Sub Memory_Copy (Source As _Offset, Destination As _Mem) Static
-  Static As _Mem S
-  S = _Mem(Source, Destination.Size)
-  _MemCopy S, S.Offset, S.Size To Destination, Destination.Offset
-  _MemFree S
-End Sub
 Function AmbientOcclusion~%% (C As Chunk, X As _Unsigned _Byte, Y As Integer, Z As _Unsigned _Byte, vertexIndex As _Byte, CurrentLight As _Unsigned _Byte) Static
   Static As _Byte dX, dY, dZ
   Static As _Byte side1, side2, corner
@@ -334,6 +324,7 @@ Function Chunk_Get~%% (CX As Long, CZ As Long) Static
   If Chunk_InMaxRenderDistance(CX, CZ) = 0 Then Exit Sub
   If Chunks(Chunk_Id(CX, CZ)).State < CHUNK_STATE_BLOCKS Then
     Chunk_Load CX, CZ
+    Exit Sub
   End If
   Chunk_Get = 1
 End Function
@@ -351,3 +342,8 @@ Function Chunk_GetBlock~%% (C As Chunk, X As _Byte, Y As Integer, Z As _Byte) St
     Chunk_GetBlock~%% = C.Blocks(X, Y, Z)
   End If
 End Function
+Sub Chunk_SetBlock (CX As Long, CZ As Long, X As _Byte, Y As _Unsigned _Byte, Z As _Byte, Block As _Unsigned _Byte) Static
+  ChunkId = Chunk_Id(CX + Int(X / 16), CZ + Int(Z / 16))
+  Chunks(ChunkId).Blocks(X And 15, Y, Z And 15) = Block
+  Chunks(ChunkId).Visibility(Y) = Chunks(ChunkId).Visibility(Y) Or _IIf(Block, _IIf(Assets_Blocks(Block).Transparent, 2, 4), 1)
+End Sub

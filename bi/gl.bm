@@ -64,8 +64,8 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
     _glFogi _GL_FOG_MODE, _GL_EXP
     _glFogf _GL_FOG_END, _ShL(Game.LodDistance, 4)
     _glFogfv _GL_FOG_COLOR, glVec4(0, 127, 255, 1)
-    _glFogf _GL_FOG_START, 16
-    _glFogf _GL_FOG_DENSITY, 0.001
+    _glFogf _GL_FOG_START, 256
+    _glFogf _GL_FOG_DENSITY, 0.005
   End If
 
   _glEnable _GL_CULL_FACE
@@ -83,14 +83,16 @@ Sub GLDraw (ChunksCount As _Unsigned Long, QuadsCount As _Unsigned Long, LodChun
   LodChunksCount = 0: LodQuadsCount = 0
   For I = 1 To Blocks_TotalTypes
     Select Case I
-      Case 1
-      Case 2
+      Case 1: SX = LodChunksStart.X: SZ = LodChunksStart.Z
+        EX = LodChunksEnd.X: EZ = LodChunksEnd.Z
+      Case 2: SX = ChunksStart.X: SZ = ChunksStart.Z
+        EX = ChunksEnd.X: EZ = ChunksEnd.Z
         _glDisable _GL_CULL_FACE
         _glEnable _GL_ALPHA_TEST
         _glAlphaFunc _GL_GREATER, 0.1
     End Select
-    For X = LodChunksStart.X To LodChunksEnd.X
-      For Z = LodChunksStart.Z To LodChunksEnd.Z
+    For X = SX To EX
+      For Z = SZ To EZ
         ChunkId = Chunk_Id(X, Z): LodChunkId = LodChunk_Id(X, Z)
 
         If (ChunksStart.X <= X _AndAlso X <= ChunksEnd.X _AndAlso ChunksStart.Z <= Z _AndAlso Z <= ChunksEnd.Z) _AndAlso Chunks(ChunkId).State = CHUNK_STATE_READY Then
